@@ -4,9 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import styles from '@/app/(home)/train/train.module.css';
 
+type Look = { root: string; bar: string; page: string; note: string; button: string };
+const older: Look = { root: styles.pdfPreview, bar: styles.pdfPreviewBar, page: styles.pdfPreviewPage, note: styles.localNote, button: styles.secondary };
+
 /** Shows a PDF's pages (give each file its own `key`, so a new file starts on page 1) in this tab so its answer can be chosen by looking at it. Display only: the text
- * the model learns from comes from the training API, not from this renderer. */
-export function PdfPreview({ file, pagesUsed }: { file: File; pagesUsed: number }) {
+ * the model learns from comes from the training API, not from this renderer. `look` lets each page style it in its own system. */
+export function PdfPreview({ file, pagesUsed, look = older }: { file: File; pagesUsed: number; look?: Look }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [page, setPage] = useState(1);
@@ -45,12 +48,12 @@ export function PdfPreview({ file, pagesUsed }: { file: File; pagesUsed: number 
   }, [pdf, page]);
 
   const count = pdf?.numPages ?? 0;
-  return <div className={styles.pdfPreview}>
-    <div className={styles.pdfPreviewBar}>
+  return <div className={look.root}>
+    <div className={look.bar}>
       <span aria-live="polite">{count ? `Page ${page} of ${count}` : error ? '' : 'Opening…'}</span>
-      <div><button type="button" className={styles.secondary} disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous page</button><button type="button" className={styles.secondary} disabled={!count || page >= count} onClick={() => setPage(page + 1)}>Next page</button></div>
+      {count > 1 && <div><button type="button" className={look.button} disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous page</button><button type="button" className={look.button} disabled={page >= count} onClick={() => setPage(page + 1)}>Next page</button></div>}
     </div>
-    {error ? <p className={styles.localNote}>{error}</p> : <div className={styles.pdfPreviewPage} data-unread={page > pagesUsed}><canvas ref={canvas} aria-label={`Page ${page} of ${file.name}`} /></div>}
-    {page > pagesUsed && <p className={styles.localNote}>Zils does not read this page. It reads pages 1–{pagesUsed}.</p>}
+    {error ? <p className={look.note}>{error}</p> : <div className={look.page} data-unread={page > pagesUsed}><canvas ref={canvas} aria-label={`Page ${page} of ${file.name}`} /></div>}
+    {page > pagesUsed && <p className={look.note}>Zils does not read this page. It reads pages 1–{pagesUsed}.</p>}
   </div>;
 }

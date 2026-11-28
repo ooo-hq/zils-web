@@ -323,12 +323,12 @@ function PreparedExamples({ rows }: { rows: PreparedTraining['preview'] }) {
   </div>)}</div>;
 }
 
-function inputSources(files: FileList | null): DocumentSource[] {
+export function inputSources(files: FileList | null): DocumentSource[] {
   return [...files || []].map(file => ({ file, path: file.webkitRelativePath || file.name }));
 }
 
 /** Files and folders dropped on the page, each with its path inside the drop (folders give PDFs their answer). */
-async function droppedSources(transfer: DataTransfer): Promise<DocumentSource[]> {
+export async function droppedSources(transfer: DataTransfer): Promise<DocumentSource[]> {
   const entries = [...transfer.items].map(item => item.webkitGetAsEntry?.()).filter((entry): entry is FileSystemEntry => Boolean(entry));
   if (!entries.length) return inputSources(transfer.files);
   const sources: DocumentSource[] = [];
