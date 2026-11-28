@@ -83,3 +83,55 @@ button.train:disabled { opacity: .35; cursor: not-allowed; }
   .seeHead .colName { display: block; max-width: 15ch; overflow: hidden; text-overflow: ellipsis; }
   .drop { padding: 22px 18px; }
 }
+
+/* PDFs (ZIL-228): each PDF is one row of the table, enlarged. The page sits on the reading side of the same peach line,
+   its answer on the tinted deciding side, edge to edge like the table below. */
+.dropActions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.reading { display: grid; gap: 8px; width: min(100%, 360px); font-size: 13px; color: var(--zs-t2); font-variant-numeric: tabular-nums; }
+.failures { font-size: 13px; color: var(--zs-t3); }
+.failures summary { cursor: pointer; }
+.failures ul { margin: 8px 0 0; padding-left: 18px; color: var(--zs-t2); }
+
+.pdfRow { --decide: color-mix(in oklab, var(--zs-peach) 8%, transparent); display: grid; grid-template-columns: minmax(0, 1.15fr) 0 minmax(0, 1fr); margin: 0 -40px 40px; border-top: 1px solid var(--zs-line); border-bottom: 1px solid var(--zs-line); }
+.pdfReads { padding: 16px 28px 28px 40px; min-width: 0; }
+.pdfSeam { border-left: 2px solid var(--zs-peach); }
+.pdfDecides { padding: 16px 40px 28px 28px; background: var(--decide); display: grid; align-content: start; gap: 14px; min-width: 0; }
+.pdfSide { margin: 0 0 14px; font-family: var(--font-plex-mono), ui-monospace, monospace; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--zs-t3); }
+.pdfDecides .pdfSide { margin: 0; }
+.pdfSideDecide { color: var(--zs-peach); }
+.pdfName { margin: 6px 0 0; font-size: 22px; font-weight: 300; letter-spacing: -0.01em; line-height: 1.2; overflow-wrap: anywhere; }
+.pdfMeta { margin: -6px 0 0; font-size: 13px; color: var(--zs-t3); }
+.pdfField input { width: 100%; font: inherit; font-size: 18px; padding: 12px 14px; border: 1px solid rgba(var(--zs-fg-rgb), .3); border-radius: 0; background: var(--zs-raised); color: var(--zs-fg); }
+.pdfField input:focus-visible { outline: 2px solid var(--zs-peach); outline-offset: 2px; }
+.pdfKnown { display: flex; flex-wrap: wrap; gap: 8px; }
+.pdfKnown button { font: inherit; font-size: 14px; padding: 7px 12px; border: 1px solid rgba(var(--zs-fg-rgb), .25); border-radius: 0; background: transparent; color: var(--zs-fg); cursor: pointer; }
+.pdfKnown button:hover { border-color: var(--zs-peach); }
+.pdfKnown button[aria-pressed=true] { border-color: var(--zs-peach); background: var(--zs-peach); color: rgb(var(--zs-bg-rgb)); }
+.pdfKnown button:focus-visible { outline: 2px solid var(--zs-peach); outline-offset: 2px; }
+.pdfProgress { display: grid; gap: 6px; margin-top: 6px; font-size: 13px; color: var(--zs-t2); font-variant-numeric: tabular-nums; }
+.pdfMeter { display: block; height: 2px; background: rgba(var(--zs-fg-rgb), .14); }
+.pdfMeter > span { display: block; height: 100%; background: var(--zs-peach); transition: width .2s ease; }
+@media (prefers-reduced-motion: reduce) { .pdfMeter > span { transition: none; } }
+.pdfSteps { display: flex; align-items: baseline; gap: 16px; font-size: 13px; }
+.pdfSteps .inline:disabled, .pdfPageBar .inline:disabled { color: var(--zs-t3); text-decoration: none; cursor: default; }
+.pdfText { font-size: 13px; color: var(--zs-t2); }
+.pdfText summary { cursor: pointer; }
+.pdfText pre { margin: 10px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 280px; overflow: auto; font-family: inherit; font-size: 12.5px; line-height: 1.5; color: var(--zs-t2); }
+
+.pdfPage { min-width: 0; }
+.pdfSheet { max-height: 72vh; overflow-y: auto; border: 1px solid var(--zs-line); background: #fff; }
+.pdfSheet[data-unread=true] { opacity: .45; }
+.pdfSheet canvas { display: block; }
+.pdfPageBar { order: 2; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 0 0; font-size: 13px; color: var(--zs-t3); font-variant-numeric: tabular-nums; }
+.pdfPageBar > div { display: flex; gap: 16px; }
+.pdfPage { display: flex; flex-direction: column; }
+.pdfPage > .pdfSheet, .pdfPage > p { order: 1; }
+.pdfPage > .pdfPageNote { order: 3; margin: 8px 0 0; font-size: 13px; color: var(--zs-t2); }
+.visuallyHidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+@media (max-width: 860px) {
+  .pdfRow { grid-template-columns: 1fr; margin-left: -16px; margin-right: -16px; }
+  .pdfReads { padding: 16px 16px 20px; }
+  .pdfSeam { border-left: 0; border-top: 2px solid var(--zs-peach); }
+  .pdfDecides { padding: 16px 16px 24px; }
+}

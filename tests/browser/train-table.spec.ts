@@ -1,5 +1,8 @@
 import { legacyConfig } from './model-pools-fixture';
 import { test, expect, type Page } from '@playwright/test';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 // All service requests are intercepted: nothing reaches a real coordinator, storage or account.
 const jobId = '50000000-0000-4000-8000-000000000001';
@@ -9,14 +12,14 @@ const agents: Record<string, string> = { Billing: 'Ana', 'Technical support': 'R
 const csv = ['ticket_id,customer_id,message,channel,assigned_agent,team',
   ...Array.from({ length: 90 }, (_, i) => `T-${i},C-${i % 30},Message number ${i} about ${teams[i % 3].toLowerCase()},${['chat', 'email'][i % 2]},${agents[teams[i % 3]]},${teams[i % 3]}`)].join('\n');
 
-async function workspace(page: Page) {
+async function workspace(page: Page, documents = false) {
   const expires = Math.floor(Date.now() / 1000) + 3600;
   const user = { id: owner, email: 'trainer@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
   await page.addInitScript(({ user, expires }) => {
     localStorage.setItem('zils-welcome-seen', '1');
     localStorage.setItem('zils-training-auth', JSON.stringify({ user, access_token: `${btoa('{"alg":"HS256"}')}.${btoa(JSON.stringify({ sub: user.id, exp: expires }))}.fixture`, refresh_token: 'fixture', expires_at: expires, expires_in: 3600, token_type: 'bearer' }));
   }, { user, expires });
-  const state = { created: undefined as Record<string, unknown> | undefined, uploads: {} as Record<string, string>, status: 'uploading', hold: null as Promise<void> | null };
+  const state = { created: undefined as Record<string, unknown> | undefined, uploads: {} as Record<string, string>, status: 'uploading', hold: null as Promise<void> | null, extracts: [] as string[] };
   const job = () => ({ id: jobId, name: String(state.created?.name || 'run'), status: state.status });
   const grant = (split: string) => ({ url: `http://127.0.0.1:8998/storage/v1/object/upload/sign/fez-training-data/${jobId}/inputs/${split}.jsonl`, method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'x-upsert': 'false' } });
   await page.route('**/*', async route => {
@@ -26,7 +29,13 @@ async function workspace(page: Page) {
     const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS' };
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     if (path.startsWith('/auth/v1/')) return route.fulfill({ headers, json: user });
-    if (path === '/v1/config') return route.fulfill({ headers, json: legacyConfig });
+    if (path === '/v1/config') return route.fulfill({ headers, json: documents ? { ...legacyConfig, documents: { formats: ['pdf'], max_bytes: 20 * 1024 * 1024, max_chars: 12000 } } : legacyConfig });
+    if (path === '/v1/documents/extract' && documents) {
+      // Stands in for the training API: page 1's text, as PDFium returns it for these test files.
+      const text = [...request.postDataBuffer()!.toString('latin1').matchAll(/\((.*?)\) Tj/g)].map(match => match[1]).join('\n\n');
+      state.extracts.push(`${request.headers()['content-type']} ${request.headers().authorization?.split(' ')[0]}`);
+      return route.fulfill({ headers, json: { text, page_count: 2, pages_used: 1, truncated: true, extractor: 'pdfium-test/rule-1' } });
+    }
     if (path === '/v1/jobs' && request.method() === 'GET') return route.fulfill({ headers, json: { jobs: state.created ? [job()] : [] } });
     if (path === '/v1/jobs' && request.method() === 'POST') {
       state.created = request.postDataJSON();
@@ -192,4 +201,78 @@ test('decisions made in code are a starting point of their own, through the codi
   // Once a file is chosen, the page is about that file.
   await page.getByLabel('Choose a file of examples').setInputFiles({ name: 'tickets.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
   await expect(code).toHaveCount(0);
+});
+
+/** A small valid two-page PDF; page 1 carries `text`. */
+function pdf(text: string) {
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  const page = (content: string) => [`<< /Length ${content.length} >>\nstream\n${content}\nendstream`, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${objects.length + 1} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`];
+  objects.push(...page(`BT /F1 24 Tf 72 700 Td (${text}) Tj ET`));
+  objects.push(...page('BT /F1 12 Tf 72 700 Td (Terms and conditions) Tj ET'));
+  let out = '%PDF-1.4\n';
+  const offsets = objects.map((body, index) => { const offset = out.length; out += `${index + 1} 0 obj\n${body}\nendobj\n`; return offset; });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map(offset => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}`;
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}
+
+test('a folder of PDFs becomes the table, answers from the folder names', async ({ page }) => {
+  const state = await workspace(page, true);
+  const root = mkdtempSync(join(tmpdir(), 'zils-pdfs-'));
+  for (const answer of teams) {
+    mkdirSync(join(root, 'letters', answer), { recursive: true });
+    for (let index = 0; index < 3; index++) writeFileSync(join(root, 'letters', answer, `case-${index}.pdf`), pdf(`${answer} letter ${index}`));
+  }
+  writeFileSync(join(root, 'letters', 'notes.txt'), 'not a PDF');
+  await page.getByLabel('Choose a folder of PDFs').setInputFiles(join(root, 'letters'));
+  await expect(page.getByText('Learns to pick “Account changes”, “Billing” and “Technical support” by reading each PDF, using 9 examples.')).toBeVisible();
+  expect(state.extracts).toEqual(Array(9).fill('application/pdf Bearer'));
+  const answers = page.getByRole('region', { name: 'Answers for your PDFs' });
+  await expect(answers.locator('canvas[aria-label^="Page 1 of"]')).toBeVisible();
+  await expect(answers.getByText('Zils reads page 1 of 2. The rest is left out.')).toBeVisible();
+  await expect(answers.getByText('All 9 answered')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Train', exact: true }).click();
+  await expect(page.getByLabel('The question it answers', { exact: false })).toHaveValue('What kind of document is this?');
+  await page.getByLabel('The question it answers', { exact: false }).fill('Which team handles this letter?');
+  await page.getByRole('radio', { name: /^Open/ }).check();
+  await page.getByLabel('I am authorized to share these examples.', { exact: false }).check();
+  await page.getByRole('button', { name: 'Start training', exact: true }).click();
+  await expect(page).toHaveURL(`/train?run=${jobId}`);
+  const rows = ['train', 'calibration', 'test'].flatMap(split => state.uploads[split].trim().split('\n').map(line => JSON.parse(line)));
+  expect(rows).toHaveLength(9);
+  expect(rows.every(row => Object.keys(row.state.information).join() === 'text')).toBe(true);
+  const billing = rows.find(row => row.state.information.text.startsWith('Billing letter 0'));
+  expect(billing.question.criteria[billing.label]).toBe('Billing');
+  expect(JSON.stringify(rows)).not.toContain('case-0.pdf');  // the file name is not something the model reads
+});
+
+test('loose PDFs are answered one at a time beside the page', async ({ page }) => {
+  const state = await workspace(page, true);
+  const files = Array.from({ length: 4 }, (_, index) => ({ name: `scan-${index}.pdf`, mimeType: 'application/pdf', buffer: pdf(`Letter number ${index}`) }));
+  await page.getByLabel('Choose a file of examples').setInputFiles(files);
+  const answers = page.getByRole('region', { name: 'Answers for your PDFs' });
+  await expect(answers.getByText('0 of 4 answered')).toBeVisible();
+  await expect(answers.locator('canvas[aria-label="Page 1 of scan-0.pdf"]')).toBeVisible();
+  await answers.getByRole('button', { name: 'Next page', exact: true }).click();
+  await expect(answers.getByText('Zils does not read this page. It reads pages 1–1.')).toBeVisible();
+  await answers.getByLabel('Its answer').fill('Billing');
+  await answers.getByLabel('Its answer').press('Enter');
+  await expect(answers.getByText('1 of 4 answered')).toBeVisible();
+  await answers.getByLabel('Its answer').fill('Support');
+  await answers.getByLabel('Its answer').press('Enter');
+  await answers.getByRole('button', { name: 'Billing', exact: true }).click();
+  await answers.getByRole('button', { name: 'Support', exact: true }).click();
+  await expect(answers.getByText('All 4 answered')).toBeVisible();
+  // Answered PDFs go through the same readiness checks as spreadsheet rows.
+  await expect(page.getByText('“Billing” needs at least 3 separate cases', { exact: false })).toBeVisible();
+  expect(state.extracts).toHaveLength(4);
+  expect(state.created).toBeUndefined();
+});
+
+test('PDFs mixed with a spreadsheet are refused', async ({ page }) => {
+  await workspace(page, true);
+  await page.getByLabel('Choose a file of examples').setInputFiles([{ name: 'a.pdf', mimeType: 'application/pdf', buffer: pdf('x') }, { name: 'tickets.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) }]);
+  await expect(page.getByRole('region', { name: 'Your examples' }).getByRole('alert')).toContainText('Drop PDFs or one data file, not both.');
 });
