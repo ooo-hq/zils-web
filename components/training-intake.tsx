@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { prepareTraining, type ColumnMapping, type CsvData, type PreparedTraining } from '@/lib/training-csv';
 import { readSpreadsheet, type SpreadsheetSheet } from '@/lib/training-spreadsheet';
+import { documentLimits, documentsTable, extractDocument, readDocuments, splitDrop, type DocumentFailure, type DocumentLimits, type DocumentSource, type ReadDocument } from '@/lib/training-documents';
 import { reviewData, suggestAnswers, suggestMapping, type ReviewEdits } from '@/lib/training-review';
 import { MAX_DATASET_BYTES, MAX_TEXT_OUTCOMES, SPLITS, submissionSchema, tierFields, validateDatasets, type Split, type Submission, type TrainingTier } from '@/lib/training';
 import { TrainingDecisionSetup } from '@/components/training-decision-setup';
@@ -32,6 +33,8 @@ type Props = {
   onStopUpload?: () => void;
   /** Train a replacement for this accepted model; the run only goes live if it beats it. */
   upgrade?: { id: string; name?: string };
+  /** The signed-in session, for reading PDFs' text through the training API. Without it PDFs are not offered. */
+  documentToken?: () => Promise<string>;
 };
 const steps = ['Describe', 'Examples', 'Review', 'Train'];
 const stepTitles = ['What should Zils decide?', 'Bring examples of your work.', 'Check what your model will learn.', 'Your data is ready for an experiment.'];
@@ -39,7 +42,7 @@ const splitNames = { train: 'Training', calibration: 'Calibration', test: 'Evalu
 const errorMessage = (error: unknown) => error instanceof Error ? error.message.replace(/CSV record/g, 'Source record') : 'Could not read your data. Check the file or pasted text and try again.';
 
 // State lives outside SheetContent so closing the panel preserves this browser's draft.
-export function TrainingIntake({ apiUrl, active = true, onChooseType, assistantConfigured, busy, onSubmit, onFiles, onCloseAutoFocus, pending = false, pendingName, submissionError, needsCredit = false, progress, onStopUpload, upgrade }: Props) {
+export function TrainingIntake({ apiUrl, active = true, onChooseType, assistantConfigured, busy, onSubmit, onFiles, onCloseAutoFocus, pending = false, pendingName, submissionError, needsCredit = false, progress, onStopUpload, upgrade, documentToken }: Props) {
   const [selection, setSelection] = useState<PoolSelection | null>(null);
   const [advanced, setAdvanced] = useState(false);
   const [step, setStep] = useState(0);
@@ -58,6 +61,10 @@ export function TrainingIntake({ apiUrl, active = true, onChooseType, assistantC
   }
   const [filename, setFilename] = useState('');
   const [pasted, setPasted] = useState('');
+  const [docLimits, setDocLimits] = useState<DocumentLimits | null>(null);
+  const [documents, setDocuments] = useState<ReadDocument[] | null>(null);
+  const [failures, setFailures] = useState<DocumentFailure[]>([]);
+  const [reading, setReading] = useState('');
   const [mapping, setMapping] = useState<ColumnMapping>({ inputs: [], answer: '', group: '' });
   const [independent, setIndependent] = useState(false);
   const [prepared, setPrepared] = useState<PreparedTraining | null>(null);
@@ -78,6 +85,12 @@ export function TrainingIntake({ apiUrl, active = true, onChooseType, assistantC
   const outcomes = useMemo(() => answers.split('\n').map(value => value.trim()).filter(Boolean), [answers]);
   const report = useMemo(() => csv ? reviewData(csv, mapping, outcomes, edits) : null, [csv, mapping, outcomes, edits]);
   useEffect(() => { if (error || submissionError) alert.current?.focus(); }, [error, submissionError]);
+  useEffect(() => {
+    if (!documentToken) return;
+    const controller = new AbortController();
+    void documentLimits(apiUrl, fetch, controller.signal).then(limits => { if (!controller.signal.aborted) setDocLimits(limits); });
+    return () => controller.abort();
+  }, [apiUrl, documentToken]);
   function go(next: number) {
     setStep(next); setError('');
     if (next < 3) { setPrepared(null); setConsent(false); setReviewed(false); onFiles({}); }
@@ -103,6 +116,7 @@ export function TrainingIntake({ apiUrl, active = true, onChooseType, assistantC
   }
   function clearExamples() {
     setCsv(null); setSheets([]); setEdits({}); setFilename(''); setPrepared(null); setError(''); setConsent(false); setReviewed(false); onFiles({});
+    setDocuments(null); setFailures([]);
   }
   async function readFile(file: File | undefined) {
     if (!file) return;
@@ -114,6 +128,23 @@ export function TrainingIntake({ apiUrl, active = true, onChooseType, assistantC
       chooseSheet(Math.max(0, available.findIndex(sheet => sheet.data)), available);
     } catch (error) { setError(errorMessage(error)); if (fileInput.current) fileInput.current.value = ''; }
     finally { setWorking(false); }
+  }
+  async function readSources(sources: DocumentSource[]) {
+    let drop: ReturnType<typeof splitDrop>;
+    try { drop = splitDrop(sources); } catch (problem) { setError(errorMessage(problem)); return; }
+    if (drop.kind === 'data') { await readFile(drop.file); return; }
+    if (!docLimits || !documentToken) { setError('PDFs are not available yet. Choose a CSV, Excel, JSON, or JSONL file.'); return; }
+    clearExamples(); setWorking(true); setReading('Reading PDFs…');
+    try {
+      const result = await readDocuments(drop.sources, (file, signal) => extractDocument(apiUrl, documentToken, file, { signal }), { limits: docLimits, onProgress: (done, total) => setReading(`Reading PDFs… ${done.toLocaleString()} of ${total.toLocaleString()}`) });
+      setFailures(result.failures);
+      if (!result.documents.length) { setError(result.failures.length === 1 ? result.failures[0].reason : 'None of these PDFs could be read. Check the reasons below.'); return; }
+      const available = [{ name: 'PDFs', data: documentsTable(result.documents) }];
+      setDocuments(result.documents); setSheets(available);
+      setFilename(`${result.documents.length.toLocaleString()} ${result.documents.length === 1 ? 'PDF' : 'PDFs'}`);
+      chooseSheet(0, available); setIndependent(true);
+    } catch (problem) { setError(errorMessage(problem)); }
+    finally { setWorking(false); setReading(''); if (fileInput.current) fileInput.current.value = ''; }
   }
   function nextExamples(event: FormEvent) {
     event.preventDefault();
@@ -223,12 +254,12 @@ export function TrainingIntake({ apiUrl, active = true, onChooseType, assistantC
           <p className={styles.intakeIntro}>Bring examples from your team’s tools. Choose a file or paste your data, then check how Zils reads it.</p>
           <div className={styles.spreadsheetDrop} data-dragging={dragging} onDragOver={event => { event.preventDefault(); if (!locked) setDragging(true); }} onDragLeave={event => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false); }} onDrop={event => {
             event.preventDefault(); setDragging(false); if (locked) return;
-            if (event.dataTransfer.files.length !== 1) { setError('Choose one file at a time.'); return; }
-            void readFile(event.dataTransfer.files[0]);
+            void droppedSources(event.dataTransfer).then(readSources, problem => setError(errorMessage(problem)));
           }}>
             <label htmlFor="decision-data">Drop your data here or choose a file</label>
-            <input ref={fileInput} id="decision-data" type="file" accept=".csv,.xlsx,.json,.jsonl,.ndjson,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/json,application/jsonl,application/x-ndjson" onChange={event => { void readFile(event.target.files?.[0]); }} />
-            <small>CSV, Excel (.xlsx), JSON, or JSONL · Up to 10 MiB and 20,000 examples</small>
+            <input ref={fileInput} id="decision-data" type="file" multiple={Boolean(docLimits)} accept={`.csv,.xlsx,.json,.jsonl,.ndjson,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/json,application/jsonl,application/x-ndjson${docLimits ? ',.pdf,application/pdf' : ''}`} onChange={event => { void readSources(inputSources(event.target.files)); }} />
+            <small>CSV, Excel (.xlsx), JSON, or JSONL · Up to 10 MiB and 20,000 examples{docLimits && <> · Or PDFs, one example each</>}</small>
+            {docLimits && <><label htmlFor="decision-folder" className={styles.textButton}>Choose a folder of PDFs</label><input id="decision-folder" type="file" className={styles.visuallyHidden} {...{ webkitdirectory: '' }} onChange={event => { void readSources(inputSources(event.target.files).filter(source => /\.pdf$/i.test(source.file.name))); event.target.value = ''; }} /></>}
           </div>
           <details className={styles.details}>
             <summary>Or paste your data</summary>
@@ -237,9 +268,11 @@ export function TrainingIntake({ apiUrl, active = true, onChooseType, assistantC
             <small>Paste one object, a list of objects, or one object per line. Nested information is kept together.</small>
             <div className={styles.actions}><button type="button" className={styles.secondary} disabled={locked || !pasted.trim()} onClick={() => { void readFile(new File([pasted], 'pasted-data.json', { type: 'application/json' })); }}>Use pasted data</button></div>
           </details>
-          <p className={styles.localNote}>Read locally in your browser. Nothing is uploaded until you send the prepared examples for training.</p>
+          <p className={styles.localNote}>{docLimits ? 'Data files are read in your browser. PDFs are sent to Zils only to read their text, which is not kept. Nothing else is uploaded until you send the prepared examples for training.' : 'Read locally in your browser. Nothing is uploaded until you send the prepared examples for training.'}</p>
+          {docLimits && !csv && <details className={styles.details}><summary>Training on PDFs</summary><p>Each PDF becomes one example. Put PDFs in folders named after their answer (for example invoice/ and receipt/) to fill in answers, or choose each answer while reviewing. Zils reads whole pages in order up to {docLimits.max_chars.toLocaleString()} characters; scanned PDFs without a text layer are not supported yet.</p></details>}
           {!csv && <div className={styles.fileHelp}><a href="/training/decision-template.csv" download>Download a template</a>{outcomes.length === 3 && ['Billing', 'Technical support', 'Account changes'].every(answer => outcomes.includes(answer)) && <button type="button" className={styles.textButton} onClick={() => { void loadExample(); }}>Try sample examples</button>}</div>}
-          {working && <p role="status" className={styles.localNote}>Checking your examples…</p>}
+          {working && <p role="status" className={styles.localNote}>{reading || 'Checking your examples…'}</p>}
+          {failures.length > 0 && <details className={styles.details} open={!csv}><summary>{failures.length.toLocaleString()} {failures.length === 1 ? 'PDF was' : 'PDFs were'} left out</summary><ul>{failures.slice(0, 50).map(failure => <li key={failure.path}>{failure.path}: {failure.reason}</li>)}</ul>{failures.length > 50 && <p>And {(failures.length - 50).toLocaleString()} more.</p>}</details>}
           {sheets.length > 1 && <><label htmlFor="data-source">Choose the examples to use</label><select id="data-source" value={sheetIndex} onChange={event => chooseSheet(Number(event.target.value))}>{sheets.map((sheet, index) => <option key={index} value={index}>{sheet.name}{sheet.data ? ` (${sheet.data.rows.length.toLocaleString()} examples)` : ''}</option>)}</select>{/\.json$/i.test(filename) && sheetIndex > 0 && <p className={styles.localNote}>Fields outside the selected list are not included.</p>}</>}
           {csv && <>
             <p role="status" className={styles.fileReady}><strong>{csv.rows.length.toLocaleString()} examples found</strong><span>{filename}{sheets.length > 1 ? ` / ${sheets[sheetIndex].name}` : ''}</span></p>
@@ -257,7 +290,7 @@ export function TrainingIntake({ apiUrl, active = true, onChooseType, assistantC
         </fieldset></form>}
         {step === 2 && csv && report && <form onSubmit={prepare}><fieldset disabled={locked}>
           <p className={styles.intakeIntro}>Check the suggested examples and resolve any flagged decisions.</p>
-          <TrainingExampleReview data={csv} mapping={mapping} outcomes={outcomes} edits={edits} report={report} onEdit={(index, edit) => { setEdits(previous => ({ ...previous, [index]: edit })); setError(''); setReviewed(false); setConsent(false); setPrepared(null); onFiles({}); }} />
+          <TrainingExampleReview documents={documents ?? undefined} data={csv} mapping={mapping} outcomes={outcomes} edits={edits} report={report} onEdit={(index, edit) => { setEdits(previous => ({ ...previous, [index]: edit })); setError(''); setReviewed(false); setConsent(false); setPrepared(null); onFiles({}); }} />
           <div className={styles.wizardActions}><button type="button" className={styles.secondary} onClick={() => go(1)}>Back</button><button className={styles.button} disabled={locked || report.issues.length > 0 || report.blockers.length > 0}>{working ? 'Preparing…' : 'Check readiness'}</button></div>
         </fieldset></form>}
         {step === 3 && prepared && <form onSubmit={submit} onInvalid={event => { const details = (event.target as HTMLElement).closest('details'); if (details) details.open = true; }}><fieldset disabled={locked}>
@@ -288,4 +321,31 @@ function PreparedExamples({ rows }: { rows: PreparedTraining['preview'] }) {
     <dl>{Object.entries(row.information).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
     <p><span>Should answer</span><strong>{row.answer}</strong></p>
   </div>)}</div>;
+}
+
+function inputSources(files: FileList | null): DocumentSource[] {
+  return [...files || []].map(file => ({ file, path: file.webkitRelativePath || file.name }));
+}
+
+/** Files and folders dropped on the page, each with its path inside the drop (folders give PDFs their answer). */
+async function droppedSources(transfer: DataTransfer): Promise<DocumentSource[]> {
+  const entries = [...transfer.items].map(item => item.webkitGetAsEntry?.()).filter((entry): entry is FileSystemEntry => Boolean(entry));
+  if (!entries.length) return inputSources(transfer.files);
+  const sources: DocumentSource[] = [];
+  const walk = async (entry: FileSystemEntry, prefix: string): Promise<void> => {
+    if (entry.isFile) {
+      const file = await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject));
+      sources.push({ file, path: prefix + file.name });
+    } else if (entry.isDirectory) {
+      const reader = (entry as FileSystemDirectoryEntry).createReader();
+      for (;;) {
+        const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
+        if (!batch.length) break;
+        for (const child of batch) await walk(child, `${prefix}${entry.name}/`);
+      }
+    }
+  };
+  for (const entry of entries) await walk(entry, '');
+  // A dropped folder can hold other files too: when it has PDFs, keep only those.
+  return sources.some(source => /\.pdf$/i.test(source.file.name)) ? sources.filter(source => /\.pdf$/i.test(source.file.name)) : sources;
 }

@@ -1,6 +1,8 @@
 import { legacyConfig } from './model-pools-fixture';
 import { test, expect, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { zipSync, strToU8 } from 'fflate';
 
 const example = readFileSync('public/training/support-routing-example.csv', 'utf8');
@@ -8,11 +10,12 @@ const jobId = '10000000-0000-4000-8000-000000000001';
 
 // All service requests are intercepted. These tests never send customer data or
 // start a job on a real coordinator, even when a developer has local env files.
-async function workspace(page: Page, start = true) {
+async function workspace(page: Page, start = true, documents = false) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const uploads: Record<string, string> = {};
   const mutations: string[] = [];
   const created: Record<string, unknown> = {};
+  const extracts: { authorization?: string; type?: string; text: string }[] = [];
   const user = { id: '10000000-0000-4000-8000-000000000002', email: 'client@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
   const expires = Math.floor(Date.now() / 1000) + 3600;
   const token = `${Buffer.from(JSON.stringify({ alg: 'HS256' })).toString('base64url')}.${Buffer.from(JSON.stringify({ sub: user.id, exp: expires })).toString('base64url')}.browser-test`;
@@ -27,7 +30,13 @@ async function workspace(page: Page, start = true) {
     if (!['http://127.0.0.1:8998', 'http://127.0.0.1:8999'].includes(url.origin)) return route.abort();
     const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS' };
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-    if (url.pathname === '/v1/config') return route.fulfill({ headers, json: legacyConfig });
+    if (url.pathname === '/v1/config') return route.fulfill({ headers, json: documents ? { ...legacyConfig, documents: { formats: ['pdf'], max_bytes: 20 * 1024 * 1024, max_chars: 12000 } } : legacyConfig });
+    if (url.pathname === '/v1/documents/extract' && documents) {
+      // Stands in for the training API: the PDF's own text, as PDFium would return it for these test files.
+      const text = [...request.postDataBuffer()!.toString('latin1').matchAll(/\((.*?)\) Tj/g)].map(match => match[1]).join('\n\n');
+      extracts.push({ authorization: request.headers().authorization, type: request.headers()['content-type'], text });
+      return route.fulfill({ headers, json: { text, page_count: 2, pages_used: 1, truncated: true, extractor: 'pdfium-test/rule-1' } });
+    }
     if (url.pathname.startsWith('/auth/v1/')) return route.fulfill({ json: user, headers });
     if (url.pathname === '/v1/image-models') return route.fulfill({ headers, json: { models: [{ name: 'image-stock', stock: true, capabilities: { modalities: ['image', 'text'] } }], training_enabled: true, training_profile: { model: 'd3-mini-4.5b-v1', capabilities: { modalities: ['text', 'image', 'video'], question_types: ['noul', 'choice', 'score'], max_images: 4, max_videos: 1, max_questions: 8, max_options: 255, max_input_tokens: 4096, unknown_key: null }, images_per_example: 1, max_train: 1024, max_calibration: 256, max_test: 512, max_source_bytes: 10485760, max_pixels: 16000000, max_edge: 8192 } } });
     if (request.method() !== 'GET') mutations.push(`${request.method()} ${url.pathname}`);
@@ -51,7 +60,7 @@ async function workspace(page: Page, start = true) {
   await page.goto('/train');
   await expect(page.getByRole('button', { name: 'Classic setup', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Continue bulk import', exact: true })).toHaveCount(0);
-  if (!start) return { uploads, mutations, created };
+  if (!start) return { uploads, mutations, created, extracts };
   await page.goto('/train?by=examples');
   await expect(page.getByRole('link', { name: 'Import labeled examples', exact: true })).not.toBeVisible();
   await expect(page.getByRole('link', { name: 'Import labeled photos', exact: true })).not.toBeVisible();
@@ -64,7 +73,7 @@ async function workspace(page: Page, start = true) {
   await page.getByRole('button', { name: 'Text examples', exact: true }).click();
   await page.getByLabel('The decision', { exact: true }).fill('Which team should handle this support ticket?');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  return { uploads, mutations, created };
+  return { uploads, mutations, created, extracts };
 }
 
 function workbook(rows: string[][]) {
@@ -78,6 +87,79 @@ function workbook(rows: string[][]) {
     'xl/worksheets/sheet2.xml': sheet(rows),
   }));
 }
+
+/** A small valid two-page PDF; page 1 carries `text`. */
+function pdf(text: string) {
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  const page = (content: string) => [`<< /Length ${content.length} >>\nstream\n${content}\nendstream`, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${objects.length + 1} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`];
+  objects.push(...page(`BT /F1 24 Tf 72 700 Td (${text}) Tj ET`));
+  objects.push(...page('BT /F1 12 Tf 72 700 Td (Terms and conditions) Tj ET'));
+  let out = '%PDF-1.4\n';
+  const offsets = objects.map((body, index) => { const offset = out.length; out += `${index + 1} 0 obj\n${body}\nendobj\n`; return offset; });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map(offset => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}`;
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}
+
+test('a folder of PDFs becomes examples whose answers are the folder names', async ({ page }) => {
+  const { uploads, created, extracts } = await workspace(page, true, true);
+  const root = mkdtempSync(join(tmpdir(), 'zils-pdfs-'));
+  for (const answer of ['Billing', 'Technical support', 'Account changes']) {
+    mkdirSync(join(root, 'tickets', answer), { recursive: true });
+    for (let index = 0; index < 3; index++) writeFileSync(join(root, 'tickets', answer, `case-${index}.pdf`), pdf(`${answer} letter ${index}`));
+  }
+  writeFileSync(join(root, 'tickets', 'notes.txt'), 'not a PDF');
+  await page.locator('#decision-folder').setInputFiles(join(root, 'tickets'));
+  await expect(page.getByText('9 examples found')).toBeVisible();
+  expect(extracts).toHaveLength(9);
+  expect(extracts.every(item => item.type === 'application/pdf' && item.authorization?.startsWith('Bearer '))).toBe(true);
+  await expect(page.locator('#spreadsheet-answers')).toHaveValue(/Billing/);
+  await page.getByRole('button', { name: 'Review examples', exact: true }).click();
+  await expect(page.locator('canvas[aria-label^="Page 1 of"]')).toBeVisible();
+  await expect(page.getByText('Zils reads page 1 of 2; the rest of this document is left out.')).toBeVisible();
+  await page.getByRole('button', { name: 'Check readiness' }).click();
+  await expect(page.getByText('9 examples from 9 separate cases.')).toBeVisible();
+  await page.getByLabel('Run name', { exact: true }).fill('pdf-folder-run');
+  await page.getByLabel('I checked the answers', { exact: false }).check();
+  await page.getByRole('radio', { name: /^Open tier · free/ }).check();
+  await page.getByLabel('I am authorized', { exact: false }).check();
+  await page.getByRole('button', { name: 'Send for training', exact: true }).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  expect(created).toMatchObject({ tier: 'open' });
+  const examples = Object.values(uploads).flatMap(text => text.trim().split('\n').map(line => JSON.parse(line)));
+  expect(examples).toHaveLength(9);
+  expect(examples.every(row => Object.keys(row.state.information).join() === 'text')).toBe(true);
+  const billing = examples.find(row => row.state.information.text.startsWith('Billing letter 0\n'));
+  expect(billing.question.criteria[billing.label]).toBe('Billing');
+  expect(JSON.stringify(examples)).not.toContain('case-0.pdf');
+});
+
+test('loose PDFs get their answers in review, beside the page', async ({ page }) => {
+  const { mutations, extracts } = await workspace(page, true, true);
+  const files = Array.from({ length: 6 }, (_, index) => ({ name: `scan-${index}.pdf`, mimeType: 'application/pdf', buffer: pdf(`Letter number ${index}`) }));
+  await page.getByLabel('Drop your data here or choose a file').setInputFiles(files);
+  await expect(page.getByText('6 examples found')).toBeVisible();
+  expect(extracts).toHaveLength(6);
+  await page.locator('#spreadsheet-answers').fill('Billing\nSupport');
+  await page.getByRole('button', { name: 'Review examples', exact: true }).click();
+  await expect(page.getByLabel('Examples to review')).toHaveValue('issues');
+  await expect(page.locator('canvas[aria-label="Page 1 of scan-0.pdf"]')).toBeVisible();
+  await page.getByRole('button', { name: 'Next page', exact: true }).click();
+  await expect(page.getByText('Zils does not read this page. It reads pages 1–1.')).toBeVisible();
+  for (let index = 0; index < 6; index++) await page.getByLabel('Correct answer', { exact: true }).selectOption(index % 2 ? 'Support' : 'Billing');
+  await expect(page.getByText('No examples need attention.', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Check readiness' }).click();
+  await expect(page.getByText('6 examples from 6 separate cases.')).toBeVisible();
+  expect(mutations).toEqual([]);
+});
+
+test('PDFs are not offered when the training API does not read them', async ({ page }) => {
+  await workspace(page);
+  await expect(page.locator('#decision-folder')).toHaveCount(0);
+  await page.getByLabel('Drop your data here or choose a file').setInputFiles({ name: 'a.pdf', mimeType: 'application/pdf', buffer: pdf('x') });
+  await expect(page.getByRole('alert')).toContainText('PDFs are not available yet');
+});
 
 test('bulk import accepts more than the guided 500-example limit', async ({ page }) => {
   const { mutations } = await workspace(page);
