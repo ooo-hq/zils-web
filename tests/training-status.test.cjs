@@ -36,6 +36,20 @@ test('completed, qualified, and non-qualifying results stay distinct', () => {
   assert.equal(rejected.tone, 'done');
 });
 
+test('a run whose starting model was already perfect says no training is needed, not "try more examples"', () => {
+  const finished = (baseline) => trainingProgress({ ...job('completed'), result: { delivery: { status: 'no_qualifying_model' }, baseline, miners: [], weights: {} } });
+  // The invoice-or-resume run on 28 Nov 2026: every test PDF right, Brier about 2e-31.
+  const perfect = finished({ accuracy: 1, brier: 1.97e-31, skill: 1 });
+  assert.match(perfect.title, /already answers this without training/);
+  assert.match(perfect.next, /zils-shared/);
+  assert.doesNotMatch(perfect.next, /more varied/);
+  assert.equal(perfect.label, 'No training needed');
+  assert.equal(perfect.tone, 'done');
+  // All right but unsure leaves room for training to help, so the usual message stays.
+  assert.match(finished({ accuracy: 1, brier: 0.08, skill: 0.6 }).title, /No model met/);
+  assert.match(finished({ accuracy: 0.8, brier: 0.002, skill: 0.9 }).title, /No model met/);
+});
+
 test('qualification runs parse and read as worker grading, not a customer model', () => {
   const row = { ...job('completed'), result: { delivery: { status: 'qualification_complete' }, baseline: { accuracy: 0.9, brier: 0.1, skill: 0.5 }, miners: [], weights: {} } };
   assert.ok(jobSchema.safeParse(row).success);
