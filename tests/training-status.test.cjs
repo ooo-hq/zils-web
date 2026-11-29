@@ -99,3 +99,11 @@ test('image readiness requires accepted completion and verified activation; stal
   assert.match(stale.label,/Needs review/);
   assert.doesNotMatch(stale.title,/ready/i);
 });
+
+test('a run waiting for a worker shows the service\'s reason when it sends one', () => {
+  const waiting = workflow => trainingProgress({ ...job('awaiting_approval'), workflow });
+  const reason = 'Waiting for a qualified, available training worker: no training worker\'s qualification is current.';
+  assert.equal(waiting({ state: 'waiting_worker', message: reason }).detail, reason);
+  assert.match(waiting({ state: 'waiting_worker' }).detail, /approved worker will pick up/);
+  assert.match(waiting({ state: 'waiting_worker', message: 'x'.repeat(400) }).detail, /approved worker will pick up/);
+});
