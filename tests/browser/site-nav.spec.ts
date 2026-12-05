@@ -3,18 +3,33 @@ import { signIn } from './signed-in';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-// scrollbar-gutter: stable reserves 15px in headless Chromium, so measure against the layout width, not innerWidth.
-const centered = (page: Page) => page.evaluate(() => {
-  const r = document.querySelector('nav[aria-label="Main navigation"]')!.getBoundingClientRect();
-  return Math.abs((r.left + r.right) / 2 - document.documentElement.getBoundingClientRect().width / 2);
+// Since e54b6f1 (28 Nov 2026) the nav sits beside the logo, 40px after it (its 28px margin and the header's 12px gap), instead of centered: centered, it ran
+// into the right-hand buttons at 1200-1280px. Returns the gap after the logo and the room left before those buttons.
+const placed = (page: Page) => page.evaluate(() => {
+  const nav = document.querySelector('nav[aria-label="Main navigation"]')!;
+  const logo = document.querySelector('header a[aria-label="Zils home"]')!.getBoundingClientRect();
+  const r = nav.getBoundingClientRect();
+  return { afterLogo: r.left - logo.right, room: nav.nextElementSibling!.getBoundingClientRect().left - r.right };
 });
+const besideLogo = async (page: Page) => {
+  const { afterLogo, room } = await placed(page);
+  expect(Math.abs(afterLogo - 40)).toBeLessThanOrEqual(2);
+  expect(room).toBeGreaterThan(0);
+};
 
-test('signed out: centered nav and one Get started, no separate Sign in', async ({ page }) => {
+test('signed out: nav beside the logo and one Get started, no separate Sign in', async ({ page }) => {
   await page.goto('/model');
   const header = page.locator('header');
   await expect(header.getByRole('link', { name: 'Get started', exact: true })).toHaveAttribute('href', '/sign-in');
   await expect(header.getByRole('link', { name: 'Sign in', exact: true })).toHaveCount(0);
-  expect(await centered(page)).toBeLessThanOrEqual(2);
+  await besideLogo(page);
+});
+
+test('signed in at 1200px, the narrowest width with the nav: it still clears the right-hand buttons', async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await page.goto('/model');
+  await besideLogo(page);
 });
 
 test('signed out on a phone: Get started in the header, no Sign in in the menu', async ({ page }) => {
@@ -28,7 +43,7 @@ test('signed out on a phone: Get started in the header, no Sign in in the menu',
   await expect(menu.getByRole('link', { name: 'Sign in', exact: true })).toHaveCount(0);
 });
 
-test('signed in: centered nav, Account menu replaces Get started', async ({ page }) => {
+test('signed in: nav beside the logo, Account menu replaces Get started', async ({ page }) => {
   await signIn(page);
   await page.goto('/model');
   const header = page.locator('header');
@@ -37,7 +52,7 @@ test('signed in: centered nav, Account menu replaces Get started', async ({ page
   await expect(header.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
   await expect(header.getByRole('link', { name: 'Get started', exact: true })).toHaveCount(0);
   await expect(header.getByRole('link', { name: 'Sign in', exact: true })).toHaveCount(0);
-  expect(await centered(page)).toBeLessThanOrEqual(2);
+  await besideLogo(page);
 });
 
 test('no Bittensor link; current page is marked; Research lives in the footer', async ({ page }) => {
