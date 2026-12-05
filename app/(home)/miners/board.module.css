@@ -20,6 +20,7 @@
 .name { margin: 0; font-weight: 300; font-size: clamp(28px, 3vw, 38px); letter-spacing: -0.03em; line-height: 1; }
 .base { margin: 8px 0 0; font-size: 12.5px; color: var(--zs-t2); }
 .base a { font-family: var(--font-plex-mono), ui-monospace, monospace; color: var(--zs-t2); text-underline-offset: 3px; }
+.base a.weekly { font-family: inherit; text-decoration: underline; }
 .base a:hover { color: var(--zs-fg); }
 .base a:focus-visible { outline: 2px solid var(--zs-orange); outline-offset: 3px; }
 .size { margin-left: 6px; font-family: var(--font-plex-mono), ui-monospace, monospace; font-size: 13px; letter-spacing: 0; color: var(--zs-t2); }
@@ -53,6 +54,9 @@
 
 .note { margin: 0; max-width: 78ch; font-size: 13.5px; line-height: 1.6; color: var(--zs-t2); }
 .note b { font-weight: 400; color: var(--zs-fg); }
+.note a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.note a:focus-visible { outline: 2px solid var(--zs-orange); outline-offset: 3px; }
+.note code { white-space: nowrap; }
 .queue { margin: 0; max-width: 78ch; font-size: 13.5px; line-height: 1.6; color: var(--zs-t2); }
 .queue b { font-weight: 500; color: var(--zs-fg); }
 .pot { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 13px; }

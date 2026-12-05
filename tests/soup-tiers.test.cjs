@@ -25,3 +25,18 @@ test('a body committed to flash or z3 stays in line', () => {
 test('no tier says it opens later', () => {
   for (const tier of TIER_NAMES) assert.equal('later' in TIERS[tier], false, tier);
 });
+
+// ZIL-206: the validator publishes the mini and lite weekly soups to Hugging Face, tagged with the week id.
+test('z3-mini and z3-lite name their published weekly soup repo; flash and z3 have none', () => {
+  assert.equal(TIERS['z3-mini'].weekly, 'zils-ai/z3-mini-weekly');
+  assert.equal(TIERS['z3-lite'].weekly, 'zils-ai/z3-lite-weekly');
+  assert.equal('weekly' in TIERS['z3-flash'], false);
+  assert.equal('weekly' in TIERS['z3'], false);
+});
+
+test('a week links to its tag in the weekly repo, and a tier without one links nowhere', () => {
+  const { weeklyLink } = require('../.private/test-build/soup-tiers.js');
+  assert.equal(weeklyLink('z3-mini', '2026-w49'), 'https://huggingface.co/zils-ai/z3-mini-weekly/tree/2026-w49');
+  assert.equal(weeklyLink('z3-lite'), 'https://huggingface.co/zils-ai/z3-lite-weekly');
+  assert.equal(weeklyLink('z3-flash', '2026-w49'), null);
+});

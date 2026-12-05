@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { TIERS, hfTree, type Tier } from '@/lib/soup-tiers';
+import { TIERS, hfTree, weeklyLink, type Tier } from '@/lib/soup-tiers';
 import { liveSummary, type LiveRound, type TierView } from '@/lib/soup-board';
 import s from './board.module.css';
 import { RoundClock } from './countdown';
@@ -44,13 +44,16 @@ function Recipe({ view }: { view: TierView }) {
 }
 
 /** The tier's weekly soup: its members and which hold a paid seat this week. */
-function Week({ week }: { week: NonNullable<TierView['week']> }) {
+function Week({ tier, week }: { tier: Tier; week: NonNullable<TierView['week']> }) {
   const status = (seat: (typeof week.seats)[number]) =>
     seat.kind === 'house' ? 'house, never paid' : seat.closed ? 'stopped: its repo is no longer public' : seat.paid ? 'paid seat' : 'unpaid';
+  const title = <>Weekly soup, week {week.id.slice(-2)}</>;
+  const link = weeklyLink(tier, week.id);
   return <p className={s.note}>
-    <b>Weekly soup, week {week.id.slice(-2)}</b>{week.keptFrom && <> (kept from week {week.keptFrom.slice(-2)})</>}:{' '}
+    <b>{link ? <a href={link}>{title}</a> : title}</b>{week.keptFrom && <> (kept from week {week.keptFrom.slice(-2)})</>}:{' '}
     {week.seats.map((seat, i) => <span key={seat.body}>{i > 0 && '; '}{seat.name} ({status(seat)}, {signed(seat.contribution)})</span>)}.
     {' '}Its seats are paid until the next weekly soup.
+    {link && <>{' '}Train from it: <code>zils-miner weekly-base --pool {TIERS[tier].pool}</code> downloads it and checks its hash, and a fine-tune of it counts as a fine-tune of the base.</>}
   </p>;
 }
 
@@ -107,6 +110,7 @@ function Live({ live }: { live: LiveRound }) {
 export function TierSoup({ tier, view, feed, queue, live }: { tier: Tier; view: TierView | null; feed: boolean; queue?: Queued; live?: LiveRound }) {
   const later = 'later' in TIERS[tier];
   const base = TIERS[tier].base;
+  const weekly = weeklyLink(tier);
   const tonight = view?.tonight ?? null;
   const serving = view?.serving;
   const served = later ? 'Opens later' : !view ? null : serving ? `Served by ${serving.served_by === 'zils' ? 'Zils' : 'miners'} as ${serving.release}` : 'Not served yet';
@@ -115,7 +119,7 @@ export function TierSoup({ tier, view, feed, queue, live }: { tier: Tier; view: 
     <header className={s.head}>
       <div>
         <h3 className={s.name}>{tier} <span className={s.size}>{TIERS[tier].size}</span></h3>
-        <p className={s.base}>Fine-tunes of <a href={hfTree(base.repo, base.revision)}>{base.repo}</a></p>
+        <p className={s.base}>Fine-tunes of <a href={hfTree(base.repo, base.revision)}>{base.repo}</a>{weekly && <> or of <a className={s.weekly} href={weekly}>the weekly soup</a></>}</p>
       </div>
       {served && <p className={s.served}>{served}</p>}
       {tonight && view && <p className={s.score}>
@@ -127,7 +131,7 @@ export function TierSoup({ tier, view, feed, queue, live }: { tier: Tier; view: 
     {live && !later && <Live live={live} />}
     {tonight && view ? <>
       <Recipe view={view} />
-      {view.week && <Week week={view.week} />}
+      {view.week && <Week tier={tier} week={view.week} />}
       <p className={s.note}>
         {view.weekly
           ? view.joins.length ? <>Joined tonight: {view.joins.map(j => j.name).join(', ')}, paid once from tonight’s 20%. </> : 'No new body joined tonight; tonight’s 20% burns. '
