@@ -1,8 +1,10 @@
 // Each tier's soup starts from its own Qwen base and open house models, which enter every round and are never paid.
+// ZIL-206: z3-mini and z3-lite also publish their weekly soup, which miners may fine-tune instead of the Qwen base.
 // zils main 0974870: zils/data/soup-house*.json and the "Four pools" table in docs/mining.md.
 export const TIERS = {
   'z3-lite': {
     pool: 'd3-lite', size: '0.8B',
+    weekly: 'zils-ai/z3-lite-weekly',
     base: { repo: 'Qwen/Qwen3.5-0.8B', revision: '2fc06364715b967f1860aea9cf38778875588b17' },
     house: [
       { name: 'd3-lite', repo: 'vllm-sr/d3-lite', revision: '03560c26f5199c3c04129a2ccb38960c913635e0', note: 'Also the lite chassis' },
@@ -11,6 +13,7 @@ export const TIERS = {
   },
   'z3-mini': {
     pool: 'd3-mini', size: '4.5B',
+    weekly: 'zils-ai/z3-mini-weekly',
     base: { repo: 'Qwen/Qwen3.5-4B', revision: '851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a' },
     house: [
       { name: 'd3-mini', repo: 'vllm-sr/d3-mini', revision: 'df99bf4ca4418bc6908ee68e9b7479af1f3b8800', note: 'Also z3-mini v1, the founding baseline' },
@@ -40,3 +43,11 @@ export function poolTier(pool: string): Tier | null {
 }
 
 export const hfTree = (repo: string, revision: string) => `https://huggingface.co/${repo}/tree/${revision}`;
+
+/** Where the validator publishes the tier's weekly soup (ZIL-206): a week's tag, or the repo, whose main is the
+ *  latest week. Null for a tier without a weekly soup. */
+export function weeklyLink(tier: Tier, week?: string): string | null {
+  const t = TIERS[tier];
+  if (!('weekly' in t)) return null;
+  return week ? hfTree(t.weekly, week) : `https://huggingface.co/${t.weekly}`;
+}
