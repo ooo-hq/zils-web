@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import { modelDisplayName } from './model-name';
 import { canDownload, isImageJob, serviceUrl, submissionSchema, type Job, type Submission } from './training';
 
-const profile = z.object({ id: z.string(), name: z.string() });
+// Channel profiles also carry their weights and limits; older catalogs may omit them, so they stay optional.
+const profile = z.object({ id: z.string(), name: z.string(), base: z.string().optional(), base_revision: z.string().optional(), max_input_tokens: z.number().int().positive().optional() });
 const availability = z.object({ training_enabled: z.boolean(), serving_enabled: z.boolean(), max_input_tokens: z.number().int().positive(), inputs: z.object({ text: z.boolean(), images: z.boolean(), video: z.boolean() }) });
 export const baseConfigSchema = z.object({
   model: profile.extend({ max_input_tokens: z.number().int().positive(), inputs: z.object({ images: z.number().int().nonnegative(), video: z.boolean() }).partial().optional() }),
@@ -38,6 +40,36 @@ export function poolSelection(config: BaseConfig, pool: string, channel: 'stable
   const validPool = submissionSchema.shape.pool.safeParse(pool);
   return validPool.success && entry?.id === pool && entry.enabled && state?.training_enabled && state.inputs[modality]
     ? { pool: validPool.data, base_channel: channel, model: entry.channels[channel].id } : null;
+}
+
+/** A service without a pools catalog offers z3-mini's two channels. Stable sends the default request unchanged;
+ *  latest pins its exact profile. Image models train on stable only. */
+export function channelSelection(config: BaseConfig, channel: 'stable' | 'latest', modality: 'text' | 'images'): PoolSelection | null {
+  if (channel === 'stable') return {};
+  const latest = config.channels.latest;
+  return latest && modality === 'text' ? { base_channel: 'latest', model: latest.id } : null;
+}
+
+export type BaseSummary = { id: string; name: string; inputTokens: number | null; weightsLabel: string | null; weightsUrl: string | null };
+
+function summary(entry: z.infer<typeof profile>): BaseSummary {
+  const repo = entry.base && /^zils-ai\/[A-Za-z0-9._-]+$/.test(entry.base) ? entry.base : null;
+  const revision = entry.base_revision && /^[a-f0-9]{40}$/.test(entry.base_revision) ? entry.base_revision : null;
+  return {
+    id: entry.id,
+    name: modelDisplayName(entry.name),
+    inputTokens: entry.max_input_tokens ?? null,
+    weightsLabel: repo && revision ? `${repo} at ${revision.slice(0, 7)}` : null,
+    weightsUrl: repo && revision ? `https://huggingface.co/${repo}/tree/${revision}` : null,
+  };
+}
+
+/** Stable and latest side by side, from discovery. Null when there is no latest channel to choose. */
+export function baseComparison(config: BaseConfig) {
+  const latest = config.channels.latest;
+  if (!latest || config.pools || latest.id === config.channels.stable.id) return null;
+  const rows = { stable: summary(config.channels.stable), latest: summary(latest) };
+  return { ...rows, sameInput: rows.stable.inputTokens !== null && rows.stable.inputTokens === rows.latest.inputTokens };
 }
 
 export async function trainingBase(baseUrl: string, signal?: AbortSignal): Promise<BaseConfig> {

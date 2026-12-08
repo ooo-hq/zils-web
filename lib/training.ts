@@ -39,7 +39,9 @@ const count = z.number().int().nonnegative();
 const rate = z.number().min(0).max(1);
 const imageMetricFields = { count: count.optional(), cases: count.optional(), nll: z.number().nonnegative().optional(), unknown_rate: rate.optional(), unknown_count: count.optional(), outcome_order: z.array(z.string()).optional(), confusion: z.record(z.string(), z.record(z.string(), count)).optional(), per_class: z.record(z.string(), z.object({ support: count, true_positives: count, false_negatives: count, false_positives: count, negatives: count, recall: rate.nullable(), false_positive_rate: rate.nullable() })).optional() };
 export const modelProfileIdSchema = z.enum(['kev-0.8b-v1', 'jevk5-4b-v0.3', 'h2o-lightning-4b-v1.2.3', 'imajev-4b-v1', 'd3-mini-4.5b-v1', 'd3-lite-0.8b-v1', 'd3-nano-2.2b-v1', 'd3-flash-8.4b-v1', 'd3-26b-v1'])
-  .or(z.string().regex(/^d3-(?:mini-4\.5b|lite-0\.8b|nano-2\.2b|flash-8\.4b|26b)-zils-r[1-9]\d{0,8}$/));
+  .or(z.string().regex(/^d3-(?:mini-4\.5b|lite-0\.8b|nano-2\.2b|flash-8\.4b|26b)-zils-r[1-9]\d{0,8}$/))
+  // The latest channel's weekly z3-mini soups, e.g. d3-mini-4.5b-2026w49.
+  .or(z.string().regex(/^d3-mini-4\.5b-20\d\dw(?:0[1-9]|[1-4]\d|5[0-3])$/));
 const modelSchema = z.object({ id: modelProfileIdSchema, name: z.string(), base: z.string(), base_revision: z.string().regex(/^[a-f0-9]{40}$/), inputs: z.object({ images: z.number().int().nonnegative().optional(), video: z.boolean().optional() }).nullable().optional() });
 const jevComparisonSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('completed'), model: z.string().min(1), accuracy: rate, brier: z.number().min(0).max(2), trained_accuracy: rate, count: count.positive(), evaluated_at: z.string().datetime({ offset: true }), test_sha256: z.string().regex(/^[a-f0-9]{64}$/), checkpoint_sha256: z.string().regex(/^[a-f0-9]{64}$/) }),

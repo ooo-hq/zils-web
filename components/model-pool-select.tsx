@@ -2,9 +2,10 @@
 
 import { modelDisplayName } from '@/lib/model-name';
 import { useEffect, useId, useState } from 'react';
-import { poolSelection, trainingBase, type BaseConfig, type PoolSelection } from '@/lib/base-model';
+import { baseComparison, channelSelection, poolSelection, trainingBase, type BaseConfig, type PoolSelection } from '@/lib/base-model';
+import { BaseChannelChoice } from '@/components/base-channel-choice';
 
-export function ModelPoolSelect({ apiUrl, modality, disabled, onChange }: { apiUrl?: string; modality: 'text' | 'images'; disabled?: boolean; onChange: (selection: PoolSelection | null) => void }) {
+export function ModelPoolSelect({ apiUrl, modality, disabled, onChange, offerLatest = true }: { apiUrl?: string; modality: 'text' | 'images'; disabled?: boolean; /** False keeps the run on stable (a replacement run changes base through migration instead). */ offerLatest?: boolean; onChange: (selection: PoolSelection | null) => void }) {
   const id = useId();
   const [config, setConfig] = useState<BaseConfig>();
   const [error, setError] = useState('');
@@ -17,11 +18,16 @@ export function ModelPoolSelect({ apiUrl, modality, disabled, onChange }: { apiU
     return () => controller.abort();
   }, [apiUrl]);
   useEffect(() => {
-    onChange(config ? poolSelection(config, pool, channel, modality) : null);
-  }, [config, pool, channel, modality, onChange]);
+    if (!config) { onChange(null); return; }
+    // Without a pools catalog, z3-mini's stable and latest channels are the choice.
+    onChange(config.pools ? poolSelection(config, pool, channel, modality) : channelSelection(config, offerLatest ? channel : 'stable', modality));
+  }, [config, pool, channel, modality, offerLatest, onChange]);
   if (error) return <p role="alert">{error}</p>;
   if (!config) return <p role="status">Checking model availability…</p>;
-  if (!config.pools) return null;
+  if (!config.pools) {
+    const comparison = offerLatest && modality === 'text' ? baseComparison(config) : null;
+    return comparison ? <BaseChannelChoice value={channel} onChange={setChannel} comparison={comparison} disabled={disabled} /> : null;
+  }
   const selected = config.pools[pool];
   return <fieldset disabled={disabled}>
     <label htmlFor={`${id}-pool`}>Model pool</label>
