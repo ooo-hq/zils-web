@@ -214,7 +214,7 @@ export function TrainingIntake({ apiUrl, active = true, onChooseType, assistantC
     finally { setWorking(false); }
   }
   const criteria = <>
-    <ModelPoolSelect apiUrl={apiUrl} modality="text" disabled={locked || pending} onChange={setSelection} />
+    <ModelPoolSelect apiUrl={apiUrl} modality="text" disabled={locked || pending} offerLatest={!upgrade} onChange={setSelection} />
     <details className={styles.details}><summary>Success criteria: at least {accuracy || '—'}% accuracy</summary>
       <label htmlFor="min-accuracy">Minimum accuracy (%)</label><input id="min-accuracy" type="number" required min="0" max="100" step="any" value={accuracy} onChange={event => setAccuracy(event.target.value)} />
       <small>Measured on examples kept aside from training. The trained model must also improve its probability estimates over {upgrade ? 'your current model' : 'the base model'}.</small>
