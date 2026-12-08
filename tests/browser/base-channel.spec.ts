@@ -49,21 +49,26 @@ async function prepared(page: Page, config: object) {
 const row = (id: string, label: string) => JSON.stringify({ id, group_id: id, family: 'support-routing', state: { text: `ticket ${id}` }, question: { type: 'choice', instructions: 'Choose the responsible team.', criteria: { billing: 'Invoices', technical: 'Software' } }, label });
 const file = (split: string, n: number) => ({ name: `${split}.jsonl`, mimeType: 'application/x-ndjson', buffer: Buffer.from(Array.from({ length: n }, (_, i) => row(`${split}-${i}`, i % 2 ? 'billing' : 'technical')).join('\n') + '\n') });
 
-test('stable and latest are compared side by side, and latest pins the weekly profile', async ({ page }) => {
+test('the base model is one closed line that opens to compare, and latest pins the weekly profile', async ({ page }) => {
   const created = await prepared(page, { model: stable, channels: { stable, latest: weekly } });
+  const line = page.getByText('Base model: z3-mini 4.5B (stable, recommended)', { exact: true });
+  await expect(line).toBeVisible();
   const choice = page.getByRole('group', { name: 'Base model' });
-  await expect(choice).toBeVisible();
+  await expect(choice).toBeHidden();
+  await line.scrollIntoViewIfNeeded();
+  const block = page.locator('details', { has: page.locator('summary', { hasText: /^Base model:/ }) });
+  await block.screenshot({ path: '.private/base-channel/dark-closed.png' });
+  await line.click();
   await expect(choice.getByRole('radio', { name: /Stable/ })).toBeChecked();
   await expect(choice.getByText('z3-mini weekly soup 2026-w49')).toBeVisible();
   await expect(choice.getByRole('link', { name: 'zils-ai/z3-mini-weekly at 018bc1c' })).toHaveAttribute('href', `https://huggingface.co/zils-ai/z3-mini-weekly/tree/${weekly.base_revision}`);
-  await choice.scrollIntoViewIfNeeded();
-  await choice.screenshot({ path: '.private/base-channel/dark-stable.png' });
   await choice.getByRole('radio', { name: /Latest/ }).check();
-  await choice.screenshot({ path: '.private/base-channel/dark-latest.png' });
+  await expect(page.getByText('Base model: z3-mini weekly soup 2026-w49 (latest)', { exact: true })).toBeVisible();
+  await block.screenshot({ path: '.private/base-channel/dark-latest.png' });
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
-  await choice.screenshot({ path: '.private/base-channel/light-latest.png' });
+  await block.screenshot({ path: '.private/base-channel/light-latest.png' });
   await page.setViewportSize({ width: 390, height: 900 });
-  await choice.screenshot({ path: '.private/base-channel/mobile-latest.png' });
+  await block.screenshot({ path: '.private/base-channel/mobile-latest.png' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByLabel('Run name', { exact: true }).fill('latest-picker');
   for (const [split, n] of [['train', 12], ['calibration', 6], ['test', 6]] as const) await page.locator(`#dataset-${split}`).setInputFiles(file(split, n));

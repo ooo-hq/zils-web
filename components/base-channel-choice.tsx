@@ -30,12 +30,15 @@ const copy = {
   },
 } as const;
 
-/** Stable or latest z3-mini, compared row by row. Rows that differ carry full weight; a shared value stays quiet. */
+/** One closed line naming the base this run will use; opened, stable and latest are compared row by row.
+ *  Most runs should stay on stable, so the comparison is there on request, not in the way. */
 export function BaseChannelChoice({ value, onChange, comparison, disabled }: Props) {
   const name = useId();
   const tokens = (n: number | null) => (n ? `${n.toLocaleString('en-US')} tokens` : 'Not listed');
-  return <fieldset className={css.choice} disabled={disabled}>
-    <legend>Base model</legend>
+  return <details className={css.disclosure}>
+    <summary>Base model: {comparison[value].name} ({value === 'stable' ? 'stable, recommended' : 'latest'})</summary>
+    <fieldset className={css.choice} disabled={disabled}>
+    <legend className={css.hidden}>Base model</legend>
     <div className={css.cards}>
       {(['stable', 'latest'] as const).map(channel => {
         const base = comparison[channel], text = copy[channel];
@@ -44,7 +47,7 @@ export function BaseChannelChoice({ value, onChange, comparison, disabled }: Pro
             <input type="radio" name={name} value={channel} checked={value === channel} onChange={() => onChange(channel)} />
             <span>
               <strong>{text.title}</strong>
-              {channel === 'stable' && <span className={css.default}>default</span>}
+              {channel === 'stable' && <span className={css.default}>recommended</span>}
             </span>
           </span>
           <span className={css.model}>{base.name}</span>
@@ -61,5 +64,6 @@ export function BaseChannelChoice({ value, onChange, comparison, disabled }: Pro
     <p className={css.note}>
       Your run keeps the base you pick, even after Latest moves, and it is always tested against that base before it’s delivered. <a href={DOCS} target="_blank" rel="noreferrer">How the two bases differ</a>
     </p>
-  </fieldset>;
+    </fieldset>
+  </details>;
 }

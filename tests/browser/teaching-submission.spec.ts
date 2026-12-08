@@ -1,4 +1,4 @@
-import { legacyConfig, poolConfig, mini, lite } from './model-pools-fixture';
+import { legacyConfig, latestConfig, poolConfig, mini, lite } from './model-pools-fixture';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
@@ -6,7 +6,7 @@ const jobId = '30000000-0000-4000-8000-000000000001';
 const owner = '30000000-0000-4000-8000-000000000002';
 const splits = ['train', 'calibration', 'test'] as const;
 
-async function workspace(page: Page, options: { signedIn?: boolean; failUpload?: boolean; credit?: boolean; lostCreate?: boolean | 400 | 409; lostSubmit?: boolean; imagesEnabled?: boolean; pools?: boolean } = {}) {
+async function workspace(page: Page, options: { signedIn?: boolean; failUpload?: boolean; credit?: boolean; lostCreate?: boolean | 400 | 409; lostSubmit?: boolean; imagesEnabled?: boolean; pools?: boolean; latest?: boolean } = {}) {
   const expires = Math.floor(Date.now() / 1000) + 3600;
   const user = { id: owner, email: 'trainer@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
   if (options.signedIn !== false) await page.addInitScript(({ user, expires }) => {
@@ -28,7 +28,7 @@ async function workspace(page: Page, options: { signedIn?: boolean; failUpload?:
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     if (request.method() !== 'GET') state.mutations.push(`${request.method()} ${path}`);
     if (path.startsWith('/auth/v1/')) return route.fulfill({ headers, json: user });
-    if (path === '/v1/config') return route.fulfill({ headers, json: options.pools ? poolConfig() : legacyConfig });
+    if (path === '/v1/config') return route.fulfill({ headers, json: options.pools ? poolConfig() : options.latest ? latestConfig : legacyConfig });
     if (path === '/v1/image-models') return route.fulfill({ headers, json: { models: [], training_enabled: options.imagesEnabled !== false, training_profile: { model: 'd3-mini-4.5b-v1', capabilities: { modalities: ['text', 'image', 'video'], question_types: ['noul', 'choice', 'score'], max_images: 4, max_videos: 1, max_questions: 8, max_options: 255, max_input_tokens: 4096, unknown_key: null }, images_per_example: 1, max_train: 1024, max_calibration: 256, max_test: 512, max_source_bytes: 10485760, max_pixels: 16000000, max_edge: 8192 } } });
     if (path === '/v1/jobs' && request.method() === 'GET') return route.fulfill({ headers, json: { jobs: created ? [job()] : [] } });
     if (path === '/v1/jobs' && request.method() === 'POST') {
@@ -256,4 +256,25 @@ test('pool selection remains fixed through interrupted text upload', async ({ pa
   await page.getByRole('button', { name: 'Resume training submission', exact: true }).click();
   await expect(page).toHaveURL(`/train?run=${jobId}`);
   expect(state.creates).toBe(1);
+});
+
+test('teaching by answering offers the same closed base model line on its submit step', async ({ page }) => {
+  await workspace(page, { latest: true });
+  await page.goto('/train?by=examples');
+  await page.getByRole('button', { name: 'Sort or make a decision', exact: false }).click();
+  await page.getByRole('button', { name: 'Bring my first example', exact: true }).click();
+  await page.getByRole('button', { name: 'Add sample examples', exact: true }).click();
+  await page.getByRole('button', { name: 'Review my examples' }).click();
+  await page.getByRole('button', { name: 'Review manually', exact: true }).click();
+  for (let i = 0; i < 9; i++) await page.getByRole('button', { name: 'This answer is right' }).click();
+  await page.getByRole('button', { name: 'Check for gaps' }).click();
+  await page.getByRole('button', { name: 'Preview my test' }).click();
+  const line = page.locator('summary', { hasText: /^Base model:/ });
+  await expect(line).toHaveText('Base model: z3-mini 4.5B (stable, recommended)');
+  await line.scrollIntoViewIfNeeded();
+  await page.locator('details', { has: line }).screenshot({ path: '.private/base-channel/teaching-closed.png' });
+  await line.click();
+  await page.getByRole('group', { name: 'Base model' }).getByRole('radio', { name: /Latest/ }).check();
+  await expect(line).toHaveText('Base model: z3-mini weekly soup 2026-w49 (latest)');
+  await page.locator('details', { has: line }).screenshot({ path: '.private/base-channel/teaching-latest.png' });
 });
