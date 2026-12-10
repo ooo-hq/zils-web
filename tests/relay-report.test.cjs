@@ -142,14 +142,16 @@ test('outcomes read as rows: saved first, then why the others were not, most fre
     ['saved', 60, '60%'], ['no_list', 30, '30%'], ['stream', 5, '5%'], ['chat_function', 4, '4%'], ['no_answer', 1, '1%'],
   ]);
   // Every outcome the service can send has its own plain label and, unless it was saved, what to do about it.
-  for (const id of ['saved', 'no_answer', 'stream', 'no_list', 'open_field', 'optional_field', 'tools', 'chat_function', 'conversation', 'media', 'unreadable', 'other']) {
+  for (const id of ['saved', 'no_answer', 'stream', 'no_list', 'open_field', 'optional_field', 'tools', 'chat_function', 'conversation', 'media', 'coded_question', 'unreadable', 'other']) {
     const row = outcomeRows({ [id]: 1 }).find(found => found.id === id);
     assert.ok(row.label && !row.label.includes('_'), id);
     assert.equal(Boolean(row.hint), id !== 'saved', id);
   }
-  assert.equal(new Set(['saved', 'no_answer', 'stream', 'no_list', 'open_field', 'optional_field', 'tools', 'chat_function', 'conversation', 'media', 'unreadable', 'other'].map(id => outcomeRows({ [id]: 1 }).find(found => found.id === id).label)).size, 12);
+  assert.equal(new Set(['saved', 'no_answer', 'stream', 'no_list', 'open_field', 'optional_field', 'tools', 'chat_function', 'conversation', 'media', 'coded_question', 'unreadable', 'other'].map(id => outcomeRows({ [id]: 1 }).find(found => found.id === id).label)).size, 13);
   // Saved is shown even at zero, so "nothing was saved" is said outright; a reason the page does not know joins Other.
   assert.deepEqual(outcomeRows({ no_list: 2, brand_new: 1, other: 1 }).map(row => [row.id, row.count]), [['saved', 0], ['no_list', 2], ['other', 2]]);
+  // The AI SDK's decide codes its question inside the message: the hint names what to use instead.
+  assert.match(outcomeRows({ coded_question: 1 }).find(found => found.id === 'coded_question').hint, /Output\.choice/);
   assert.deepEqual(outcomeRows({}), []);
 });
 
