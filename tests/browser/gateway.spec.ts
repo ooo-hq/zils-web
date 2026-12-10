@@ -418,7 +418,7 @@ test('shows whether requests have come through, and a card for each tool that op
   const setup = page.getByRole('region', { name: 'Setup' });
   await expect(setup.getByText('No request has come through this address yet.')).toBeVisible();
   const address = `http://127.0.0.1:8999/relay/${relayId}/v1`;
-  for (const name of ['OpenAI Python', 'OpenAI Node', 'cURL', 'LangChain', 'Vercel AI SDK', 'LlamaIndex', 'Instructor']) await expect(setup.getByRole('button', { name: new RegExp(`^${name}`) })).toBeVisible();
+  for (const name of ['OpenAI Python', 'OpenAI Node', 'cURL', 'LangChain', 'Vercel AI SDK', 'LlamaIndex', 'Instructor', 'LiteLLM', 'LiteLLM Proxy']) await expect(setup.getByRole('button', { name: new RegExp(`^${name}(?! Proxy)`) })).toBeVisible();
   // Providers: an address goes to one of them, Jev included.
   const providers = setup.getByRole('group', { name: 'Provider' });
   await expect(providers.getByRole('button', { name: /OpenAI/ })).toHaveAttribute('aria-pressed', 'true');
@@ -456,6 +456,14 @@ test('shows whether requests have come through, and a card for each tool that op
   await expect(setup.getByRole('region', { name: 'Instructor setup' }).getByText(/default mode sends a tool call/)).toBeVisible();
   await setup.getByRole('button', { name: /^Instructor/ }).click();
   await expect(setup.locator('pre')).toHaveCount(0);
+
+  // The LiteLLM proxy is set up in its config file: the address is the model's api_base there.
+  await setup.getByRole('button', { name: /^LiteLLM Proxy/ }).click();
+  const proxy = setup.getByRole('region', { name: 'LiteLLM Proxy setup' });
+  await expect(proxy.locator('pre')).toHaveCount(2);
+  await expect(proxy.locator('pre').first()).toContainText(`api_base: ${address}`);
+  await expect(proxy.locator('pre').first().locator('.token.key').first()).toHaveText('model_list');
+  await setup.getByRole('button', { name: /^LiteLLM Proxy/ }).click();
 
   await relay(page, null, relayId, { requests: 3026, last_request_at: '2026-11-14T20:00:00+00:00' });
   await page.reload();

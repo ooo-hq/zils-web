@@ -126,7 +126,7 @@ function Question({ question, number, compare, setAnswering }: { question: Relay
 }
 
 /** One tool's setup: numbered steps, each a highlighted block with its own copy button. */
-const MONOGRAM = { python: 'Py', javascript: 'TS', bash: 'sh' } as const;
+const MONOGRAM = { python: 'Py', javascript: 'TS', bash: 'sh', yaml: 'yml' } as const;
 
 function ToolSteps({ tool, address }: { tool: GatewayTool; address: string }) {
   const [copied, setCopied] = useState<{ step: number; ok: boolean } | null>(null);
