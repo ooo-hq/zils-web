@@ -31,9 +31,9 @@ test('a tool whose default call is not collected says so', () => {
   assert.match(instructor.steps.map(step => step.code).join('\n'), /Mode\.JSON_SCHEMA/);
 });
 
-test('providers: the gateway passes requests on to OpenAI, Claude, Gemini, Jev or OpenRouter', () => {
+test('providers: the gateway passes requests on to OpenAI, Claude, Gemini, Jev, OpenRouter or Vercel AI Gateway', () => {
   const { gatewayProviders } = require('../.private/test-build/gateway-tools.js');
-  assert.deepEqual(gatewayProviders.map(provider => [provider.id, provider.name]), [['openai', 'OpenAI'], ['anthropic', 'Claude'], ['gemini', 'Gemini'], ['jev', 'Jev'], ['openrouter', 'OpenRouter']]);
+  assert.deepEqual(gatewayProviders.map(provider => [provider.id, provider.name]), [['openai', 'OpenAI'], ['anthropic', 'Claude'], ['gemini', 'Gemini'], ['jev', 'Jev'], ['openrouter', 'OpenRouter'], ['vercel', 'Vercel AI Gateway']]);
 });
 
 test('an OpenRouter account keeps its OpenAI-format tools, with OpenRouter model names and key, plus System One', () => {
@@ -150,4 +150,38 @@ test('LiteLLM: the SDK and the proxy reach each provider through the gateway wit
     assert.doesNotMatch(ask.code, /sk-/, provider);
   }
   assert.equal(gatewayTools(root, 'jev').flatMap(group => group.tools).filter(tool => /LiteLLM/.test(tool.name)).length, 0);
+});
+
+test('a Vercel AI Gateway account gets OpenAI- and Anthropic-format tools with AI Gateway model names and key, plus System One', () => {
+  const root = 'https://training.example/relay/' + 'r'.repeat(40);
+  const vercel = gatewayTools(address, 'vercel');
+  assert.deepEqual(vercel.map(group => [group.label, group.tools.map(tool => tool.name)]), [
+    ['SDKs', ['OpenAI Python', 'OpenAI Node', 'cURL', 'Anthropic Python', 'Anthropic TypeScript', 'System One']],
+    ['Frameworks', ['LangChain', 'Vercel AI SDK', 'Instructor']],
+  ]);
+  for (const tool of vercel.flatMap(group => group.tools)) {
+    const code = tool.steps.map(step => step.code).join('\n');
+    assert.ok(tool.steps.length >= 2 && tool.checked, tool.name);
+    assert.ok(code.includes(root), tool.name);
+    assert.match(code, /refund.*shipping.*other/s, tool.name);
+    // AI Gateway names a model with its maker, and its key is AI Gateway's own.
+    assert.doesNotMatch(code, /["'](gpt-|claude-)/, tool.name);
+    assert.doesNotMatch(code, /OPENAI_API_KEY|ANTHROPIC_API_KEY|sk-|api_key\s*=|apiKey\s*:/, tool.name);
+    // A library that reads its own provider's key variable says which key to put there.
+    if (!/cURL|System One/.test(tool.name)) assert.match(tool.note, /AI Gateway key/, tool.name);
+  }
+  const named = name => vercel.flatMap(group => group.tools).find(tool => tool.name === name);
+  // The Anthropic libraries add /v1 themselves; OpenAI's are given the /v1 address.
+  const claude = named('Anthropic Python').steps.map(step => step.code).join('\n');
+  // AI Gateway's names are its own: Claude's version is written with a dot.
+  assert.ok(claude.includes(`"${root}"`) && claude.includes('anthropic/claude-opus-5.5'));
+  assert.ok(named('OpenAI Python').steps[0].code.includes(`"${address}"`));
+  // Jev's System One is passed on by AI Gateway under /typesafe.
+  const [where, ask] = named('System One').steps;
+  assert.equal(where.code, `export ZILS_GATEWAY="${root}"`);
+  assert.match(ask.code, /\$ZILS_GATEWAY\/typesafe\/v1\/systemone/);
+  assert.match(ask.code, /"model": "jev-1\.14\.0"/);
+  assert.match(ask.code, /Bearer \$AI_GATEWAY_API_KEY/);
+  const ids = [...tools, ...vercel.flatMap(group => group.tools)].map(tool => tool.id);
+  assert.equal(new Set(ids).size, ids.length);
 });

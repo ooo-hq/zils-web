@@ -2,7 +2,7 @@ export type ToolLanguage = 'python' | 'javascript' | 'bash' | 'yaml';
 export type GatewayToolStep = { title: string; label: string; language: ToolLanguage; code: string };
 export type GatewayTool = { id: string; name: string; tag: string; blurb: string; steps: GatewayToolStep[]; note?: string; checked: string };
 
-export type GatewayProvider = 'openai' | 'anthropic' | 'gemini' | 'jev' | 'openrouter';
+export type GatewayProvider = 'openai' | 'anthropic' | 'gemini' | 'jev' | 'openrouter' | 'vercel';
 type GatewayToolGroup = { label: string; intro: string; tools: GatewayTool[] };
 
 /** The providers a gateway address can pass requests on to. An address goes to one of them. */
@@ -12,6 +12,7 @@ export const gatewayProviders: { id: GatewayProvider; name: string }[] = [
   { id: 'gemini', name: 'Gemini' },
   { id: 'jev', name: 'Jev' },
   { id: 'openrouter', name: 'OpenRouter' },
+  { id: 'vercel', name: 'Vercel AI Gateway' },
 ];
 
 // The example question every card asks. The model is the caller's own: any name their provider accepts.
@@ -37,6 +38,7 @@ export function gatewayTools(address: string, provider: GatewayProvider = 'opena
   if (provider === 'anthropic') return claudeTools(address);
   if (provider === 'gemini') return geminiTools(address);
   if (provider === 'openrouter') return openRouterTools(address);
+  if (provider === 'vercel') return vercelTools(address);
   const point = 'Point the client at your gateway';
   const ask = 'Ask for an answer from a fixed list';
   return [
@@ -438,5 +440,47 @@ function openRouterTools(address: string): GatewayToolGroup[] {
   }'` },
   ] });
   groups[1].tools.push(...liteLLMTools('openrouter', `openrouter/openai/${MODEL}`, address, 'OPENROUTER_API_KEY'));
+  return groups;
+}
+
+/** Vercel's AI Gateway takes OpenAI's format at its /v1 address and Claude's Messages at its root, with its own model names
+    (maker/model) and key, and passes Jev's System One on under /typesafe. The OpenAI and Anthropic libraries read their own
+    provider's key variable, so each card says to put the AI Gateway key there. LlamaIndex's OpenAI class refuses the
+    maker/model names, as for OpenRouter. Each format was run through AI Gateway against the relay's own readers. */
+// AI Gateway writes Claude's version with a dot.
+const VERCEL_CLAUDE_MODEL = 'anthropic/claude-opus-5.5';
+
+function vercelTools(address: string): GatewayToolGroup[] {
+  const root = address.replace(/\/v1$/, '');
+  const keyNote = (variable: string, note?: string) => `${note ? `${note} ` : ''}The library reads its key from ${variable}: set it to your AI Gateway key.`;
+  const groups: GatewayToolGroup[] = gatewayTools(address, 'openai').map(group => ({ ...group, tools: group.tools.filter(tool => tool.id !== 'llamaindex' && !tool.id.startsWith('openai-litellm')).map(tool => ({
+    ...tool,
+    id: `vercel-${tool.id}`,
+    note: tool.id === 'curl' ? tool.note : keyNote('OPENAI_API_KEY', tool.note),
+    steps: tool.steps.map(step => ({ ...step, code: step.code.replaceAll(MODEL, `openai/${MODEL}`).replaceAll('OPENAI_API_KEY', 'AI_GATEWAY_API_KEY') })),
+  })) }));
+  const claude = claudeTools(root)[0].tools.filter(tool => tool.name !== 'cURL').map(tool => ({
+    ...tool,
+    id: `vercel-${tool.id}`,
+    note: keyNote('ANTHROPIC_API_KEY', tool.note),
+    steps: tool.steps.map(step => ({ ...step, code: step.code.replaceAll(CLAUDE_MODEL, VERCEL_CLAUDE_MODEL) })),
+  }));
+  groups[0].tools.push(...claude, { id: 'vercel-system-one', name: 'System One', tag: 'Jev', blurb: 'Jev through AI Gateway, as the raw request.', checked: 'curl 8', steps: [
+    { title: 'Set your gateway address', label: 'Bash', language: 'bash', code: `export ZILS_GATEWAY="${root}"` },
+    { title: 'Ask a question as you do today', label: 'Bash', language: 'bash', code: `curl -s "$ZILS_GATEWAY/typesafe/v1/systemone" \\
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "jev-1.14.0",
+    "state": "${SAID}",
+    "questions": {
+      "intent": {
+        "type": "choice",
+        "instructions": "${ASK}",
+        "criteria": {"refund": null, "shipping": null, "other": null}
+      }
+    }
+  }'` },
+  ] });
   return groups;
 }
