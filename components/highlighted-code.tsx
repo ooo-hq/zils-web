@@ -2,10 +2,11 @@ import { useMemo, type ReactNode } from 'react';
 import Prism from 'prismjs';
 import 'prismjs/components/prism-python';
 import 'prismjs/components/prism-bash';
+import 'prismjs/components/prism-yaml';
 
 Prism.manual = true;
 
-export type CodeLanguage = 'python' | 'javascript' | 'bash';
+export type CodeLanguage = 'python' | 'javascript' | 'bash' | 'yaml';
 
 function renderTokens(tokens: string | Prism.Token | (string | Prism.Token)[], mark?: string): ReactNode {
   if (typeof tokens === 'string') {

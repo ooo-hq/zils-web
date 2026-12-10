@@ -1,4 +1,4 @@
-export type ToolLanguage = 'python' | 'javascript' | 'bash';
+export type ToolLanguage = 'python' | 'javascript' | 'bash' | 'yaml';
 export type GatewayToolStep = { title: string; label: string; language: ToolLanguage; code: string };
 export type GatewayTool = { id: string; name: string; tag: string; blurb: string; steps: GatewayToolStep[]; note?: string; checked: string };
 
@@ -164,6 +164,62 @@ reply = client.chat.completions.create(
 )
 print(reply.intent)` },
       ] },
+      ...liteLLMTools('openai', `openai/${MODEL}`, address, 'OPENAI_API_KEY'),
+    ] },
+  ];
+}
+
+/**
+ * LiteLLM, as a library and as a proxy, pointed at the gateway: `model` is LiteLLM's provider-prefixed name and `base` the
+ * api_base it posts to (LiteLLM adds the API path, and for Gemini no version, so the address carries it). The key stays in
+ * the environment of the app or the proxy. Both cards were run against the relay's own decision reader with litellm 1.113.
+ */
+function liteLLMTools(id: string, model: string, base: string, key: string): GatewayTool[] {
+  return [
+    { id: `${id}-litellm`, name: 'LiteLLM', tag: 'Python SDK', blurb: 'litellm.completion with a typed answer.', checked: 'litellm 1.113, pydantic 2.14', steps: [
+      { title: 'Point LiteLLM at your gateway', label: 'Python', language: 'python', code: `from typing import Literal
+
+import litellm
+from pydantic import BaseModel` },
+      { title: 'Ask for an answer from a fixed list', label: 'Python', language: 'python', code: `${PYTHON_TICKET}
+
+reply = litellm.completion(
+    model="${model}",  # the model you already use
+    api_base="${base}",
+    messages=[
+        {"role": "system", "content": "${ASK}"},
+        {"role": "user", "content": "${SAID}"},
+    ],
+    response_format=Ticket,
+)
+print(Ticket.model_validate_json(reply.choices[0].message.content).intent)` },
+    ] },
+    { id: `${id}-litellm-proxy`, name: 'LiteLLM Proxy', tag: 'config.yaml', blurb: 'Every app that calls this model through your proxy goes through the gateway.', checked: 'litellm 1.113 proxy', steps: [
+      { title: 'Give the model your gateway address in config.yaml', label: 'YAML', language: 'yaml', code: `model_list:
+  - model_name: intent  # the name your apps already call
+    litellm_params:
+      model: ${model}
+      api_base: ${base}
+      api_key: os.environ/${key}` },
+      { title: 'Ask for an answer from a fixed list, as your apps do today', label: 'Bash', language: 'bash', code: `curl -s "$LITELLM_PROXY/v1/chat/completions" \\
+  -H "Authorization: Bearer $LITELLM_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "intent",
+    "messages": [
+      {"role": "system", "content": "${ASK}"},
+      {"role": "user", "content": "${SAID}"}
+    ],
+    "response_format": {"type": "json_schema", "json_schema": {
+      "name": "ticket", "strict": true,
+      "schema": {
+        "type": "object",
+        "properties": {"intent": {"type": "string", "enum": ["refund", "shipping", "other"]}},
+        "required": ["intent"],
+        "additionalProperties": false
+      }
+    }}
+  }'` },
     ] },
   ];
 }
@@ -229,6 +285,7 @@ console.log(reply.parsed_output.intent);` },
   }'` },
       ] },
     ] },
+    { label: 'Frameworks', intro: 'Keep LiteLLM; point the model at your gateway.', tools: liteLLMTools('claude', `anthropic/${CLAUDE_MODEL}`, address, 'ANTHROPIC_API_KEY') },
   ];
 }
 
@@ -294,6 +351,7 @@ console.log(JSON.parse(reply.text).intent);` },
   }'` },
       ] },
     ] },
+    { label: 'Frameworks', intro: 'Keep LiteLLM; point the model at your gateway.', tools: liteLLMTools('gemini', `gemini/${GEMINI_MODEL}`, `${address}/v1beta`, 'GEMINI_API_KEY') },
   ];
 }
 
@@ -356,7 +414,8 @@ console.log(response.answers.intent.choice);` },
     was run through the relay to OpenRouter with the versions in `checked`. LlamaIndex is left out: its OpenAI class refuses
     OpenRouter's model names, and its OpenAI-compatible class asks with a function call, which the gateway does not collect. */
 function openRouterTools(address: string): GatewayToolGroup[] {
-  const groups = gatewayTools(address, 'openai').map(group => ({ ...group, tools: group.tools.filter(tool => tool.id !== 'llamaindex').map(tool => ({
+  // LiteLLM names OpenRouter's models with its own prefix, so its cards are made again rather than renamed.
+  const groups = gatewayTools(address, 'openai').map(group => ({ ...group, tools: group.tools.filter(tool => tool.id !== 'llamaindex' && !tool.id.startsWith('openai-litellm')).map(tool => ({
     ...tool,
     id: `openrouter-${tool.id}`,
     steps: tool.steps.map(step => ({ ...step, code: step.code.replaceAll(MODEL, `openai/${MODEL}`).replaceAll('OPENAI_API_KEY', 'OPENROUTER_API_KEY') })),
@@ -378,5 +437,6 @@ function openRouterTools(address: string): GatewayToolGroup[] {
     }
   }'` },
   ] });
+  groups[1].tools.push(...liteLLMTools('openrouter', `openrouter/openai/${MODEL}`, address, 'OPENROUTER_API_KEY'));
   return groups;
 }

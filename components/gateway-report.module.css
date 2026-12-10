@@ -25,6 +25,7 @@
 .connect [data-lang="python"] { --lang: var(--zs-lilac); }
 .connect [data-lang="javascript"] { --lang: var(--zs-peri); }
 .connect [data-lang="bash"] { --lang: var(--zs-peach); }
+.connect [data-lang="yaml"] { --lang: var(--zs-orange); }
 .group { margin-top: 28px; }
 .groupHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-bottom: 16px; }
 .groupHead h4 { margin: 0; font-size: 17px; font-weight: 400; }
