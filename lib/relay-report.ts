@@ -79,6 +79,7 @@ const OUTCOMES: [id: string, label: string, hint: string][] = [
   ['tools', 'The model was free to use tools', 'A step where the model chooses what to do is passed on and not collected.'],
   ['conversation', 'Part of a conversation', 'A request with earlier assistant or tool turns is passed on and not collected.'],
   ['media', 'Images, audio or files', 'Only text is collected.'],
+  ['coded_question', 'Question coded inside the message', 'The Vercel AI SDK’s experimental_decide writes the question into the message, so the gateway cannot tell one question from another. Use generateText with Output.choice or Output.object, as the cards show.'],
   ['unreadable', 'Could not be read', 'The request was not JSON, or was compressed in a way the gateway does not read.'],
   ['other', 'Other', 'Not a single question with a fixed list of answers.'],
 ];
