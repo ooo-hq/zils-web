@@ -77,10 +77,13 @@ test('the relay address is the id under the training service, ready to paste as 
   assert.equal(relayAddress('https://training.example/', 'r'.repeat(40), 'gemini'), `https://training.example/relay/${'r'.repeat(40)}`);
   // An OpenRouter client is given the /v1 address, as OpenRouter's own ends in /api/v1.
   assert.equal(relayAddress('https://training.example/', 'r'.repeat(40), 'openrouter'), `https://training.example/relay/${'r'.repeat(40)}/v1`);
+  // So is a client of Vercel's AI Gateway, whose own address ends in /v1.
+  assert.equal(relayAddress('https://training.example/', 'r'.repeat(40), 'vercel'), `https://training.example/relay/${'r'.repeat(40)}/v1`);
 });
 
 test('an OpenRouter gateway reads as OpenRouter', () => {
   assert.equal(parseRelayStatus({ ...status, provider: 'openrouter' }).provider, 'openrouter');
+  assert.equal(parseRelayStatus({ ...status, provider: 'vercel' }).provider, 'vercel');
 });
 
 test('parses a relay status, with and without a relay', () => {
