@@ -1,6 +1,17 @@
 /** @type {import('next').NextConfig} */
 const config = {
   reactStrictMode: true,
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: '/',
+          has: [{ type: 'host', value: 'shorting.zils.ai' }],
+          destination: '/shorting',
+        },
+      ],
+    };
+  },
   async redirects() {
     return [
       // `curl -fsSL https://zils.ai/install.sh | sh` installs the miner CLI from the subnet repo.
