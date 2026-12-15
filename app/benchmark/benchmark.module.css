@@ -24,19 +24,63 @@
 .hero h1 { font: 500 clamp(38px,4.95vw,68px)/1.06 var(--display); letter-spacing: -.042em; }
 .hero p { margin-top: 18px; font-size: 17px; color: var(--zils-muted); }
 .surface { width: 26%; max-height: 232px; position: absolute; right: 0; top: 48%; transform: translateY(-50%); }
-.tracks { display: flex; gap: clamp(8px,3vw,42px); }
-.tracks button { display: flex; align-items: center; gap: 8px; color: var(--zils-muted); padding: 14px 4px; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tracks { display: flex; gap: clamp(10px,2vw,26px); align-items: center; }
+.tracks button { display: flex; align-items: center; gap: 7px; color: var(--zils-muted); padding: 14px 4px; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; flex-shrink: 0; }
 .tracks button[aria-pressed=true] { color: var(--zils-accent); border-color: currentColor; }
 .tracks small { color: var(--zils-muted); font: 11px var(--mono); }
 .controls { gap: 8px; margin: 30px 0 5px; flex-wrap: wrap; }
-.controls > div { gap: 16px; flex-wrap: wrap; }
+.controls > div { gap: 14px; flex-wrap: wrap; }
 .controls > span { color: var(--zils-muted); font: 13px var(--mono); }
-.page h2, .select { font: 500 27px/1.25 var(--display); letter-spacing: -.015em; }
-.select { position: relative; }
-.select select { field-sizing: content; appearance: none; padding: 3px 34px 4px 0; background: transparent; border-radius: 3px; }
-.select option { color: var(--zils-ink); background: var(--zils-page); font-size: 16px; }
-.select svg { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.page h2, .selectTrigger { font: 500 27px/1.25 var(--display); letter-spacing: -.015em; }
+.select { position: relative; display: inline-flex; align-items: center; }
+.selectTrigger { display: inline-flex; align-items: center; gap: 10px; padding: 3px 6px 4px 0; background: transparent; color: var(--zils-ink); border-radius: 6px; }
+.selectTrigger svg { color: var(--zils-muted); transition: transform .15s ease; flex-shrink: 0; }
+.selectTrigger:hover svg { color: var(--zils-accent); }
+.chevronOpen { transform: rotate(180deg); }
+.selectMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  min-width: 240px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--zils-surface);
+  border: 1px solid var(--zils-edge-strong);
+  border-radius: 10px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .32);
+}
+.selectOption, .selectOptionActive {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font: 500 14px/1.3 var(--font-plex-sans), sans-serif;
+  letter-spacing: 0;
+  text-align: left;
+  color: var(--zils-ink);
+  white-space: nowrap;
+}
+.selectOption:hover { background: var(--zils-soft); color: var(--zils-accent); }
+.selectOptionActive { background: var(--zils-soft); color: var(--zils-accent); }
+.selectCheck { width: 14px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .scope { font-size: 13px; color: var(--zils-accent); background: var(--zils-soft); padding: 3px 9px; border-radius: 5px; }
+.playgroundPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--zils-accent);
+  border: 1px solid var(--zils-edge-strong);
+  padding: 3px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.playgroundPill:hover { border-color: var(--zils-accent); background: var(--zils-soft); }
 .desc, .planned p { color: var(--zils-muted); font-size: 15px; }
 .table { width: 100%; border-collapse: collapse; margin-top: 22px; font-size: 15px; font-variant-numeric:tabular-nums; }
 .table td, .table th { text-align: right; padding: 15px 16px; }
@@ -88,7 +132,7 @@
  .tracks button{justify-content:center;gap:6px;font-size:14px;padding:10px 0;background:var(--zils-surface)}
  .tracks button[aria-pressed=true]{background:var(--zils-soft)}
  .controls{margin-top:24px;align-items:start;flex-direction:column}.controls>div{gap:10px}.controls>span{font-size:12px}
- .page h2,.select{font-size:22px}.desc{font-size:14px}
+ .page h2,.selectTrigger{font-size:22px}.desc{font-size:14px}
  .table tr>:last-child,.table tr>:first-child,.score div{display:none}
  .table tr>:nth-child(4),.table tr>:nth-child(5){width:26%}
  .table thead th{font-size:12px}.table td,.table th{padding:12px 5px}.table tbody td{font-size:13px}
@@ -97,11 +141,11 @@
  .notes{flex-direction:column;gap:6px;margin-bottom:26px}.notes p:last-child{text-align:left}
 }
 @media(max-width:440px){.label{display:none}.hero p{max-width:100%}.surface{max-height:138px;top:5px}}
-.stressLink { margin-left: auto; display:flex; align-items:center; gap:20px; color:var(--zils-accent); font-weight:500; }
-.stressLink a {display:flex; align-items:center; gap:6px; padding:10px 0;}
+.stressLink { margin-left: auto; display:flex; align-items:center; gap:18px; color:var(--zils-accent); font-weight:500; flex-shrink:0; }
+.stressLink a {display:flex; align-items:center; gap:6px; padding:10px 0; white-space:nowrap;}
 .stressLink a:hover { text-decoration:underline; }
-@media(max-width:1100px) { .tracks {gap: 14px} .tracks small {display:none} }
-@media(min-width:721px) and (max-width:920px) { .tracks {gap:4px} .tracks button, .stressLink { font-size:14px; gap:5px } .stressLink {gap:14px} .stressLink svg {display:none} }
+@media(max-width:1100px) { .tracks {gap: 12px} .tracks small {display:none} }
+@media(min-width:721px) and (max-width:920px) { .tracks {gap:6px} .tracks button, .stressLink { font-size:14px; gap:5px } .stressLink {gap:12px} .stressLink svg {display:none} }
 @media(max-width:720px) {
  .stressLink { grid-column:1/-1; justify-content:space-evenly; background:var(--zils-soft); font-size:14px; }
 }

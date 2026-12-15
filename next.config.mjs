@@ -10,6 +10,11 @@ const config = {
           destination: '/benchmark',
         },
         {
+          source: '/:sub(comparison|stress|supersession)',
+          has: [{ type: 'host', value: 'benchmark\\.zils\\.ai' }],
+          destination: '/benchmark/:sub',
+        },
+        {
           source: '/',
           has: [{ type: 'host', value: 'shorting.zils.ai' }],
           destination: '/shorting',

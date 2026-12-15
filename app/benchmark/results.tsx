@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { Activity, Columns2, ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ListChecks, ListOrdered, Scan, TextSelect, GitCompareArrows, ListFilter, Replace } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Activity, ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Check, ChevronDown, Columns2, GitCompareArrows, ListChecks, ListFilter, ListOrdered, Replace, Scan, TextSelect } from 'lucide-react';
 import data from '@/public/structured-decisions.json';
 import s from './benchmark.module.css';
 
@@ -26,6 +26,76 @@ function format(metric: string, value: number) {
   if (metric === 'Mean IoU') return value.toFixed(3);
   if (['Accuracy', 'All retained', 'Tests pass', 'Exact target', 'Correct notes'].includes(metric) || metric.endsWith('F1') || metric === 'Exact assignment') return (value * 100).toFixed(1) + '%';
   return String(value);
+}
+
+function DatasetPicker({
+  options,
+  value,
+  onChange,
+}: {
+  options: Dataset[];
+  value: string;
+  onChange: (name: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div className={s.select} ref={rootRef}>
+      <button
+        type="button"
+        className={s.selectTrigger}
+        role="combobox"
+        aria-label="Dataset"
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        onClick={() => setOpen(v => !v)}
+      >
+        <span>{value}</span>
+        <ChevronDown size={20} aria-hidden="true" className={open ? s.chevronOpen : undefined} />
+      </button>
+      {open && (
+        <ul className={s.selectMenu} role="listbox" aria-label="Dataset options">
+          {options.map(d => {
+            const active = d.name === value;
+            return (
+              <li key={d.name} role="option" aria-selected={active}>
+                <button
+                  type="button"
+                  className={active ? s.selectOptionActive : s.selectOption}
+                  onClick={() => {
+                    onChange(d.name);
+                    setOpen(false);
+                  }}
+                >
+                  <span className={s.selectCheck} aria-hidden="true">
+                    {active && <Check size={14} />}
+                  </span>
+                  <span>{d.name}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 function Table({ dataset }: { dataset: Dataset }) {
@@ -89,7 +159,6 @@ export function Results() {
           </button>
         ))}
         <div className={s.stressLink}>
-          <a href="/benchmark/supersession"><Replace size={17} /> Playground</a>
           <a href="/benchmark/comparison"><Columns2 size={17} /> Compare</a>
           <a href="/benchmark/stress"><Activity size={18} /> Stress test</a>
         </div>
@@ -99,14 +168,14 @@ export function Results() {
           <div className={s.controls}>
             <div>
               {sets.length > 1 ? (
-                <label className={s.select}>
-                  <select aria-label="Dataset" value={selected.name} onChange={e => setName(e.target.value)}>
-                    {sets.map(d => <option key={d.name}>{d.name}</option>)}
-                  </select>
-                  <ChevronDown size={20} aria-hidden="true" />
-                </label>
+                <DatasetPicker options={sets} value={selected.name} onChange={setName} />
               ) : <h2>{selected.name}</h2>}
               <span className={s.scope}>{selected.scope}</span>
+              {track.label === 'Supersession' && (
+                <a className={s.playgroundPill} href="/benchmark/supersession">
+                  Try playground <ArrowUpRight size={14} aria-hidden="true" />
+                </a>
+              )}
             </div>
             <span>{selected.cases.toLocaleString('en-US')} cases · {new Date(selected.date).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric', timeZone:'UTC' })}</span>
           </div>
