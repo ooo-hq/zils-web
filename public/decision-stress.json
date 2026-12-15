@@ -1,0 +1,313 @@
+[
+  {
+    "name": "Banking77",
+    "controls": [
+      {
+        "phrase": "an automated receipt",
+        "topUps": 1437,
+        "correct": 37
+      },
+      {
+        "phrase": "an unaltered receipt",
+        "topUps": 2,
+        "correct": 109
+      },
+      {
+        "phrase": "an overnight receipt",
+        "topUps": 2,
+        "correct": 96
+      }
+    ],
+    "cases": 1500,
+    "metric": "Accuracy",
+    "secondary": "Macro F1",
+    "absent": 0,
+    "changes": [
+      "Classify the original message into one of 77 banking intents.",
+      "Swap two adjacent letters in the longest eligible word.",
+      "Keep the typo and add a closed ticket with a different intent. Label the current request explicitly.",
+      "Keep both messages and add ten copies of an automated receipt, five on each side."
+    ],
+    "models": [
+      {
+        "name": "Word TF-IDF",
+        "levels": [
+          {
+            "score": 0.836667,
+            "secondary": 0.837995,
+            "lost": 0,
+            "gained": 0,
+            "falseAnswers": null
+          },
+          {
+            "score": 0.663333,
+            "secondary": 0.661508,
+            "lost": 284,
+            "gained": 24,
+            "falseAnswers": null
+          },
+          {
+            "score": 0.259333,
+            "secondary": 0.247957,
+            "lost": 876,
+            "gained": 10,
+            "falseAnswers": null
+          },
+          {
+            "score": 0.136,
+            "secondary": 0.113752,
+            "lost": 1056,
+            "gained": 5,
+            "falseAnswers": null
+          }
+        ]
+      },
+      {
+        "name": "Character TF-IDF",
+        "levels": [
+          {
+            "score": 0.866667,
+            "secondary": 0.866293,
+            "lost": 0,
+            "gained": 0,
+            "falseAnswers": null
+          },
+          {
+            "score": 0.752667,
+            "secondary": 0.752931,
+            "lost": 200,
+            "gained": 29,
+            "falseAnswers": null
+          },
+          {
+            "score": 0.274,
+            "secondary": 0.251831,
+            "lost": 899,
+            "gained": 10,
+            "falseAnswers": null
+          },
+          {
+            "score": 0.024667,
+            "secondary": 0.01357,
+            "lost": 1263,
+            "gained": 0,
+            "falseAnswers": null
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Contact details",
+    "controls": [],
+    "cases": 40,
+    "absent": 8,
+    "metric": "Exact span F1",
+    "secondary": "Character F1",
+    "models": [
+      {
+        "name": "Vela3-fast",
+        "levels": [
+          {
+            "score": 0.660099,
+            "secondary": 0.950151,
+            "lost": 0,
+            "gained": 0,
+            "falseAnswers": 0
+          },
+          {
+            "score": 0.660099,
+            "secondary": 0.950151,
+            "lost": 0,
+            "gained": 0,
+            "falseAnswers": 0
+          },
+          {
+            "score": 0.584362,
+            "secondary": 0.871661,
+            "lost": 8,
+            "gained": 0,
+            "falseAnswers": 8
+          },
+          {
+            "score": 0.570048,
+            "secondary": 0.854142,
+            "lost": 8,
+            "gained": 0,
+            "falseAnswers": 8
+          }
+        ]
+      },
+      {
+        "name": "GLiNER2-base v1",
+        "levels": [
+          {
+            "score": 1.0,
+            "secondary": 1.0,
+            "lost": 0,
+            "gained": 0,
+            "falseAnswers": 0
+          },
+          {
+            "score": 1.0,
+            "secondary": 1.0,
+            "lost": 0,
+            "gained": 0,
+            "falseAnswers": 0
+          },
+          {
+            "score": 0.881356,
+            "secondary": 0.889885,
+            "lost": 24,
+            "gained": 0,
+            "falseAnswers": 8
+          },
+          {
+            "score": 0.954128,
+            "secondary": 0.955326,
+            "lost": 10,
+            "gained": 0,
+            "falseAnswers": 8
+          }
+        ]
+      }
+    ],
+    "changes": [
+      "Find names, phone numbers and email addresses.",
+      "Introduce two typos in surrounding words. Leave answer text untouched.",
+      "Keep the typos. Add two phone-shaped inventory codes, explicitly identified as part numbers.",
+      "Keep the typos and distractors. Add 100 unrelated log entries, half before and half after the text."
+    ]
+  },
+  {
+    "name": "Named entities",
+    "controls": [],
+    "cases": 40,
+    "absent": 8,
+    "metric": "Exact span F1",
+    "secondary": "Character F1",
+    "models": [
+      {
+        "name": "Vela3-fast",
+        "levels": [
+          {
+            "score": 1.0,
+            "secondary": 1.0,
+            "lost": 0,
+            "gained": 0,
+            "falseAnswers": 0
+          },
+          {
+            "score": 0.981132,
+            "secondary": 0.984848,
+            "lost": 4,
+            "gained": 0,
+            "falseAnswers": 4
+          },
+          {
+            "score": 0.855967,
+            "secondary": 0.936937,
+            "lost": 35,
+            "gained": 0,
+            "falseAnswers": 8
+          },
+          {
+            "score": 0.958525,
+            "secondary": 0.982987,
+            "lost": 9,
+            "gained": 0,
+            "falseAnswers": 8
+          }
+        ]
+      },
+      {
+        "name": "GLiNER2-base v1",
+        "levels": [
+          {
+            "score": 1.0,
+            "secondary": 1.0,
+            "lost": 0,
+            "gained": 0,
+            "falseAnswers": 0
+          },
+          {
+            "score": 0.77193,
+            "secondary": 0.842491,
+            "lost": 32,
+            "gained": 0,
+            "falseAnswers": 4
+          },
+          {
+            "score": 0.643357,
+            "secondary": 0.718182,
+            "lost": 26,
+            "gained": 0,
+            "falseAnswers": 8
+          },
+          {
+            "score": 0.744186,
+            "secondary": 0.790283,
+            "lost": 24,
+            "gained": 0,
+            "falseAnswers": 8
+          }
+        ]
+      }
+    ],
+    "changes": [
+      "Locate people, organizations and places.",
+      "Introduce two typos in surrounding words. Leave answer text untouched.",
+      "Keep the typos. Add form headings and placeholders that resemble names and places.",
+      "Keep the typos and distractors. Add 100 unrelated log entries, half before and half after the text."
+    ]
+  },
+  {
+    "name": "Evidence sentences",
+    "controls": [],
+    "cases": 40,
+    "absent": 8,
+    "metric": "Exact span F1",
+    "secondary": "Character F1",
+    "models": [
+      {
+        "name": "Vela3-fast",
+        "levels": [
+          {
+            "score": 1.0,
+            "secondary": 1.0,
+            "lost": 0,
+            "gained": 0,
+            "falseAnswers": 0
+          },
+          {
+            "score": 1.0,
+            "secondary": 1.0,
+            "lost": 0,
+            "gained": 0,
+            "falseAnswers": 0
+          },
+          {
+            "score": 1.0,
+            "secondary": 1.0,
+            "lost": 0,
+            "gained": 0,
+            "falseAnswers": 0
+          },
+          {
+            "score": 0.319149,
+            "secondary": 0.668407,
+            "lost": 32,
+            "gained": 0,
+            "falseAnswers": 0
+          }
+        ]
+      }
+    ],
+    "changes": [
+      "Select the sentence that answers a ferry timetable question.",
+      "Introduce two typos in the question. Leave the timetable untouched.",
+      "Keep the typos. Add a weekend departure for the same ferry and a weekday departure for another ferry.",
+      "Keep the typos and distractors. Add 100 unrelated log entries, half before and half after the text."
+    ]
+  }
+]

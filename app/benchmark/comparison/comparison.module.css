@@ -1,0 +1,36 @@
+.report { padding: 32px 0 16px; }
+.report a { color: var(--zils-accent); }
+.report a:hover { text-decoration: underline; }
+.report > a { display: inline-flex; align-items:center; gap:8px; font-size:14px; }
+.report h1 { margin: 18px 0 12px; font: 500 clamp(38px,5vw,64px)/1.06 var(--display); letter-spacing: -.04em; }
+.report p { max-width: 78ch; color:var(--zils-muted); margin:12px 0; }
+.report > p { font-size: 17px; max-width:66ch; }
+.report strong { color:var(--zils-ink); font-weight:500; }
+.report nav { display:flex; gap:28px; margin: 24px 0; font-weight:500; }
+.report section { padding:32px 0; border-top:1px solid var(--zils-edge); }
+.report h2 { display:flex; align-items:baseline; flex-wrap:wrap; gap:8px 18px; font-size:34px; letter-spacing:-.025em; }
+.report h2 span { color:var(--zils-muted); font:13px var(--mono); letter-spacing:0; }
+.report .note { font-size:14px; max-width:90ch; }
+.table { width:100%; border-collapse:collapse; text-align:right; margin:20px 0 16px; font-size:15px; }
+.table caption { text-align:left; font-weight:500; padding:8px 0; font-size:17px; }
+.table td, .table th { padding:12px 16px; border-bottom:1px solid var(--zils-edge); }
+.table th { font-weight:500; }
+.table td { font:14px var(--mono); }
+@media(min-width:761px) and (max-width:920px) { .table td, .table th {padding:10px 6px} .table td {font-size:13px} }
+.table th:first-child { text-align:left; }
+.table thead { color:var(--zils-muted); background:var(--zils-surface); font-size:13px; }
+.table tbody tr:hover { background:var(--zils-surface); }
+@media(max-width:760px) {
+ .report { padding:20px 0 10px; font-size:15px; }
+ .report nav { justify-content:space-between; gap:12px; }
+ .report > p { font-size:16px; }
+ .report h2 { font-size:28px; flex-direction:column; }
+ .report h2 span { font-size:12px; }
+ .report section { padding:24px 0; }
+ .table, .table caption, .table tbody { display:block; }
+ .table thead { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+ .table tr { display:grid; gap:10px; text-align:left; grid-template-columns:repeat(2,minmax(0,1fr)); border-bottom:1px solid var(--zils-edge); padding:12px 0; }
+ .table th, .table td { padding:0; border:none; }
+ .table th { grid-column:1/-1; color:var(--zils-accent); }
+ .table td::before { display:block; content:attr(data-metric); color:var(--zils-muted); font:12px var(--font-plex-sans); margin-bottom:4px; }
+}

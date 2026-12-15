@@ -6,6 +6,11 @@ const config = {
       beforeFiles: [
         {
           source: '/',
+          has: [{ type: 'host', value: 'benchmark\\.zils\\.ai' }],
+          destination: '/benchmark',
+        },
+        {
+          source: '/',
           has: [{ type: 'host', value: 'shorting.zils.ai' }],
           destination: '/shorting',
         },

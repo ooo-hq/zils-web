@@ -1,0 +1,605 @@
+{
+  "choice": {
+    "cases": 3076,
+    "rows": [
+      {
+        "name": "Zils z3-mini \u00b7 labels",
+        "correct": 2884,
+        "estimatedUSD": 0.1505528,
+        "usdPer1000Correct": 0.0522
+      },
+      {
+        "name": "MiniLM \u00b7 labels",
+        "correct": 2775,
+        "estimatedUSD": null,
+        "usdPer1000Correct": null
+      },
+      {
+        "name": "Zils z3-mini \u00b7 GPT labels",
+        "correct": 2674,
+        "estimatedUSD": 0.1505528,
+        "usdPer1000Correct": 0.0563
+      },
+      {
+        "name": "GPT-6.1 Sol",
+        "correct": 2647,
+        "estimatedUSD": 4.163694,
+        "usdPer1000Correct": 1.573
+      },
+      {
+        "name": "MiniLM \u00b7 GPT labels",
+        "correct": 2516,
+        "estimatedUSD": null,
+        "usdPer1000Correct": null
+      }
+    ],
+    "automatic": [
+      {
+        "name": "Zils z3-mini",
+        "cutoff": 0.9701783063025823,
+        "calibrationKept": 420,
+        "calibrationCorrect": 416,
+        "accepted": 2175,
+        "errors": 26
+      },
+      {
+        "name": "MiniLM",
+        "cutoff": 0.7658561660488945,
+        "calibrationKept": 338,
+        "calibrationCorrect": 335,
+        "accepted": 1767,
+        "errors": 19
+      }
+    ],
+    "fallback": {
+      "name": "Zils + GPT fallback",
+      "correct": 2702,
+      "estimatedUSD": 1.5979288,
+      "usdPer1000Correct": 0.5914,
+      "deferred": 901,
+      "corrected": 42,
+      "spoiled": 224
+    },
+    "paired": [
+      {
+        "other": "MiniLM \u00b7 labels",
+        "zilsOnly": 165,
+        "otherOnly": 56
+      },
+      {
+        "other": "Zils z3-mini \u00b7 GPT labels",
+        "zilsOnly": 246,
+        "otherOnly": 36
+      },
+      {
+        "other": "MiniLM \u00b7 GPT labels",
+        "zilsOnly": 405,
+        "otherOnly": 37
+      },
+      {
+        "other": "GPT-6.1 Sol",
+        "zilsOnly": 281,
+        "otherOnly": 44
+      }
+    ],
+    "assumedUSDPerMillion": {
+      "zilsBillable": 0.06,
+      "gptInput": 2,
+      "gptOutput": 10
+    },
+    "gptInput": 1440702,
+    "gptOutput": 128229,
+    "zilsBillable": 2509214
+  },
+  "study": [
+    {
+      "name": "Banking77",
+      "cases": 1500,
+      "zils": 0.0993,
+      "opus": 0.1798,
+      "difference": -0.0805,
+      "low": -0.0975,
+      "high": -0.0639,
+      "verdict": "win"
+    },
+    {
+      "name": "ABCD",
+      "cases": 451,
+      "zils": 0.2652,
+      "opus": 0.2338,
+      "difference": 0.0314,
+      "low": 0.0012,
+      "high": 0.0621,
+      "verdict": "loss"
+    },
+    {
+      "name": "Flight delay",
+      "cases": 1024,
+      "zils": 0.3108,
+      "opus": 0.3047,
+      "difference": 0.0061,
+      "low": 0.0021,
+      "high": 0.01,
+      "verdict": "loss"
+    },
+    {
+      "name": "Prompt injection",
+      "cases": 116,
+      "zils": 0.121,
+      "opus": 0.0804,
+      "difference": 0.0406,
+      "low": 0.0033,
+      "high": 0.0907,
+      "verdict": "loss"
+    },
+    {
+      "name": "SMS spam",
+      "cases": 1500,
+      "zils": 0.0057,
+      "opus": 0.0047,
+      "difference": 0.001,
+      "low": -0.0045,
+      "high": 0.0067,
+      "verdict": "tie"
+    },
+    {
+      "name": "Civil Comments",
+      "cases": 1500,
+      "zils": 0.0891,
+      "opus": 0.1071,
+      "difference": -0.018,
+      "low": -0.0299,
+      "high": -0.0061,
+      "verdict": "win"
+    }
+  ],
+  "match": {
+    "cases": 24,
+    "fields": 72,
+    "rows": [
+      {
+        "name": "d3-mini Q4 \u00b7 assignment",
+        "complete": 10,
+        "incomplete": 10,
+        "correct": 66,
+        "missing": 11,
+        "p50": 785.3951,
+        "p95": 825.4766
+      },
+      {
+        "name": "d3-mini Q4 \u00b7 independent",
+        "complete": 10,
+        "incomplete": 10,
+        "correct": 66,
+        "missing": 11,
+        "p50": 785.3951,
+        "p95": 825.4766
+      },
+      {
+        "name": "MiniLM \u00b7 assignment",
+        "complete": 3,
+        "incomplete": 7,
+        "correct": 53,
+        "missing": 10,
+        "p50": 3.3155,
+        "p95": 5.473
+      },
+      {
+        "name": "Word overlap \u00b7 assignment",
+        "complete": 0,
+        "incomplete": 0,
+        "correct": 18,
+        "missing": 12,
+        "p50": 0.0165,
+        "p95": 0.0648
+      }
+    ]
+  },
+  "box": [
+    {
+      "name": "VisA defects",
+      "cases": 122,
+      "rows": [
+        {
+          "name": "d3-mini v1 \u00b7 Box adapter",
+          "meanIoU": 0.355,
+          "hits": 42,
+          "p50": 3205.7405,
+          "p95": 4572.3302
+        },
+        {
+          "name": "Jev 1.14.0 \u00b7 Native box",
+          "meanIoU": 0.243,
+          "hits": 20,
+          "p50": 180.6898,
+          "p95": 306.0644
+        },
+        {
+          "name": "d3-mini v1 \u00b7 Base model",
+          "meanIoU": 0.037,
+          "hits": 0,
+          "p50": 3361.7353,
+          "p95": 4215.8511
+        }
+      ]
+    },
+    {
+      "name": "Synthetic shapes",
+      "cases": 100,
+      "rows": [
+        {
+          "name": "d3-mini v1 \u00b7 Box adapter",
+          "meanIoU": 0.859,
+          "hits": 96,
+          "p50": 3199.9941,
+          "p95": 4155.6618
+        },
+        {
+          "name": "Jev 1.14.0 \u00b7 Native box",
+          "meanIoU": 0.767,
+          "hits": 95,
+          "p50": 137.403,
+          "p95": 217.3302
+        },
+        {
+          "name": "d3-mini v1 \u00b7 Base model",
+          "meanIoU": 0.122,
+          "hits": 4,
+          "p50": 3475.6269,
+          "p95": 4343.456
+        }
+      ]
+    }
+  ],
+  "span": {
+    "cases": 40,
+    "empty": 8,
+    "rows": [
+      {
+        "name": "d3-mini Q4 \u00b7 one line",
+        "levels": [
+          {
+            "exact": 39,
+            "falseAnswers": 0,
+            "matched": 31,
+            "predicted": 31,
+            "f1": 0.984127,
+            "p50": 317.9814,
+            "p95": 3986.2143
+          },
+          {
+            "exact": 40,
+            "falseAnswers": 0,
+            "matched": 32,
+            "predicted": 32,
+            "f1": 1.0,
+            "p50": 388.369,
+            "p95": 3661.586
+          },
+          {
+            "exact": 36,
+            "falseAnswers": 4,
+            "matched": 32,
+            "predicted": 36,
+            "f1": 0.941176,
+            "p50": 392.198,
+            "p95": 4558.4505
+          },
+          {
+            "exact": 40,
+            "falseAnswers": 0,
+            "matched": 32,
+            "predicted": 32,
+            "f1": 1.0,
+            "p50": 5762.0935,
+            "p95": 10935.4517
+          }
+        ]
+      },
+      {
+        "name": "Vela3-fast \u00b7 native spans",
+        "levels": [
+          {
+            "exact": 40,
+            "falseAnswers": 0,
+            "matched": 32,
+            "predicted": 32,
+            "f1": 1.0,
+            "p50": 139.5172,
+            "p95": 1101.4391
+          },
+          {
+            "exact": 40,
+            "falseAnswers": 0,
+            "matched": 32,
+            "predicted": 32,
+            "f1": 1.0,
+            "p50": 133.305,
+            "p95": 1080.9633
+          },
+          {
+            "exact": 40,
+            "falseAnswers": 0,
+            "matched": 32,
+            "predicted": 32,
+            "f1": 1.0,
+            "p50": 157.4089,
+            "p95": 1063.371
+          },
+          {
+            "exact": 8,
+            "falseAnswers": 0,
+            "matched": 15,
+            "predicted": 62,
+            "f1": 0.319149,
+            "p50": 1396.3157,
+            "p95": 2979.8267
+          }
+        ]
+      },
+      {
+        "name": "MiniLM \u00b7 one line",
+        "levels": [
+          {
+            "exact": 40,
+            "falseAnswers": 0,
+            "matched": 32,
+            "predicted": 32,
+            "f1": 1.0,
+            "p50": 5.6411,
+            "p95": 37.2314
+          },
+          {
+            "exact": 40,
+            "falseAnswers": 0,
+            "matched": 32,
+            "predicted": 32,
+            "f1": 1.0,
+            "p50": 8.5555,
+            "p95": 34.2025
+          },
+          {
+            "exact": 40,
+            "falseAnswers": 0,
+            "matched": 32,
+            "predicted": 32,
+            "f1": 1.0,
+            "p50": 6.9205,
+            "p95": 35.435
+          },
+          {
+            "exact": 40,
+            "falseAnswers": 0,
+            "matched": 32,
+            "predicted": 32,
+            "f1": 1.0,
+            "p50": 43.2559,
+            "p95": 76.1291
+          }
+        ]
+      },
+      {
+        "name": "Word overlap \u00b7 one line",
+        "levels": [
+          {
+            "exact": 40,
+            "falseAnswers": 0,
+            "matched": 32,
+            "predicted": 32,
+            "f1": 1.0,
+            "p50": 0.0379,
+            "p95": 0.1503
+          },
+          {
+            "exact": 40,
+            "falseAnswers": 0,
+            "matched": 32,
+            "predicted": 32,
+            "f1": 1.0,
+            "p50": 0.1356,
+            "p95": 0.1703
+          },
+          {
+            "exact": 40,
+            "falseAnswers": 0,
+            "matched": 32,
+            "predicted": 32,
+            "f1": 1.0,
+            "p50": 0.0138,
+            "p95": 0.1505
+          },
+          {
+            "exact": 40,
+            "falseAnswers": 0,
+            "matched": 32,
+            "predicted": 32,
+            "f1": 1.0,
+            "p50": 0.1974,
+            "p95": 0.3356
+          }
+        ]
+      }
+    ]
+  },
+  "stress": {
+    "cases": 77,
+    "rows": [
+      {
+        "name": "d3-mini Q4",
+        "levels": [
+          {
+            "correct": 70,
+            "p50": 1591.5048,
+            "p95": 1687.1822
+          },
+          {
+            "correct": 68,
+            "p50": 1591.4085,
+            "p95": 1732.4165
+          },
+          {
+            "correct": 67,
+            "p50": 1631.663,
+            "p95": 1703.8439
+          },
+          {
+            "correct": 66,
+            "p50": 1977.557,
+            "p95": 2204.7871
+          }
+        ]
+      },
+      {
+        "name": "Word TF-IDF",
+        "levels": [
+          {
+            "correct": 69,
+            "p50": null,
+            "p95": null
+          },
+          {
+            "correct": 56,
+            "p50": null,
+            "p95": null
+          },
+          {
+            "correct": 20,
+            "p50": null,
+            "p95": null
+          },
+          {
+            "correct": 8,
+            "p50": null,
+            "p95": null
+          }
+        ]
+      },
+      {
+        "name": "Character TF-IDF",
+        "levels": [
+          {
+            "correct": 68,
+            "p50": null,
+            "p95": null
+          },
+          {
+            "correct": 65,
+            "p50": null,
+            "p95": null
+          },
+          {
+            "correct": 22,
+            "p50": null,
+            "p95": null
+          },
+          {
+            "correct": 1,
+            "p50": null,
+            "p95": null
+          }
+        ]
+      }
+    ]
+  },
+  "supersession": {
+    "cases": 100,
+    "relations": 46,
+    "seenCases": 61,
+    "unseenCases": 39,
+    "trainingPairs": 690,
+    "trainingCostUSD": 2.01,
+    "rows": [
+      {
+        "name": "Opus 5.5 \u00b7 12 examples",
+        "exactReplace": 87,
+        "exactTarget": 89,
+        "absentFalseLinks": 11,
+        "absentFalseReplace": 5,
+        "seenReplace": 55,
+        "unseenReplace": 32,
+        "seenFalseReplace": 4,
+        "unseenFalseReplace": 1,
+        "usdPer1000Cached": 2.2163,
+        "usdPer1000Uncached": 8.2308,
+        "medianMs": 1456
+      },
+      {
+        "name": "Zils d3-mini \u00b7 trained adapter",
+        "exactReplace": 85,
+        "exactTarget": 85,
+        "absentFalseLinks": 8,
+        "absentFalseReplace": 2,
+        "seenReplace": 55,
+        "unseenReplace": 30,
+        "seenFalseReplace": 2,
+        "unseenFalseReplace": 0,
+        "usdPer1000Cached": 0.0771,
+        "usdPer1000Uncached": 0.0771,
+        "medianMs": 198
+      },
+      {
+        "name": "Zils d3-mini \u00b7 zero-shot hosted",
+        "exactReplace": 76,
+        "exactTarget": 79,
+        "absentFalseLinks": 13,
+        "absentFalseReplace": 7,
+        "seenReplace": 48,
+        "unseenReplace": 28,
+        "seenFalseReplace": 5,
+        "unseenFalseReplace": 2,
+        "usdPer1000Cached": 0.0771,
+        "usdPer1000Uncached": 0.0771,
+        "medianMs": 190
+      },
+      {
+        "name": "Haiku 5.5 \u00b7 12 examples",
+        "exactReplace": 70,
+        "exactTarget": 73,
+        "absentFalseLinks": 9,
+        "absentFalseReplace": 2,
+        "seenReplace": 45,
+        "unseenReplace": 25,
+        "seenFalseReplace": 2,
+        "unseenFalseReplace": 0,
+        "usdPer1000Cached": 1.2548,
+        "usdPer1000Uncached": 2.6995,
+        "medianMs": 792
+      },
+      {
+        "name": "MiniLM \u00b7 <=8 false links",
+        "exactReplace": null,
+        "exactTarget": 10,
+        "absentFalseLinks": 8,
+        "absentFalseReplace": null,
+        "seenReplace": null,
+        "unseenReplace": null,
+        "seenFalseReplace": null,
+        "unseenFalseReplace": null,
+        "usdPer1000Cached": null,
+        "usdPer1000Uncached": null,
+        "medianMs": null
+      },
+      {
+        "name": "Word Dice \u00b7 <=16 false links",
+        "exactReplace": null,
+        "exactTarget": 0,
+        "absentFalseLinks": 10,
+        "absentFalseReplace": null,
+        "seenReplace": null,
+        "unseenReplace": null,
+        "seenFalseReplace": null,
+        "unseenFalseReplace": null,
+        "usdPer1000Cached": null,
+        "usdPer1000Uncached": null,
+        "medianMs": null
+      }
+    ],
+    "rawChatBoundary": {
+      "cases": 68,
+      "zilsExact": 6,
+      "zilsFalseLinks": 14,
+      "minilmExact": 6,
+      "diceExact": 12
+    }
+  }
+}
