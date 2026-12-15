@@ -8,13 +8,13 @@ import {
   buildVerdict,
   buildWhyTags,
   classifyRiskTier,
-  simulateV502Short,
+  simulateMainnetShort,
+  type LendingMarket,
+  type LendingParams,
   type LiveSubnetRow,
   type ReplayRow,
   type ShortingScore,
   type ShowcaseData,
-  type TestnetMarket,
-  type TestnetParams,
 } from '@/lib/shorting';
 import s from './shorting.module.css';
 
@@ -63,31 +63,31 @@ export function ShortingShowcase({
   const [scoringNetuid, setScoringNetuid] = useState<number | null>(null);
   const [scoreError, setScoreError] = useState<string | null>(null);
 
-  // V502 simulator & live Bittensor testnet RPC
+  // Mainnet simulator & live Bittensor mainnet RPC
   const [notionalTao, setNotionalTao] = useState<number>(50);
-  const [testnetParams, setTestnetParams] = useState<TestnetParams | null>(null);
-  const [testnetParamsError, setTestnetParamsError] = useState<string | null>(null);
-  const [testnetMarketState, setTestnetMarketState] = useState<{
+  const [mainnetParams, setMainnetParams] = useState<LendingParams | null>(null);
+  const [mainnetParamsError, setMainnetParamsError] = useState<string | null>(null);
+  const [mainnetMarketState, setMainnetMarketState] = useState<{
     netuid: number;
-    market: TestnetMarket | null;
+    market: LendingMarket | null;
     error: string | null;
   } | null>(null);
-  const [testnetMarketLoading, setTestnetMarketLoading] = useState(false);
+  const [mainnetMarketLoading, setMainnetMarketLoading] = useState(false);
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  // Fetch live Bittensor Testnet V502 pallet-lending params once on mount
+  // Fetch live Bittensor Mainnet pallet-lending params once on mount
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/shorting/testnet', { signal: controller.signal })
+    fetch('/api/shorting/mainnet', { signal: controller.signal })
       .then(async (res) => {
-        const body = (await res.json()) as TestnetParams & { error?: string };
-        if (!res.ok) throw new Error(body.error || 'Testnet RPC unavailable');
-        setTestnetParams(body);
+        const body = (await res.json()) as LendingParams & { error?: string };
+        if (!res.ok) throw new Error(body.error || 'Mainnet RPC unavailable');
+        setMainnetParams(body);
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
-        setTestnetParamsError(err instanceof Error ? err.message : 'Testnet RPC unavailable');
+        setMainnetParamsError(err instanceof Error ? err.message : 'Mainnet RPC unavailable');
       });
     return () => controller.abort();
   }, []);
@@ -189,8 +189,8 @@ export function ShortingShowcase({
 
   const activeItem = mode === 'live' ? activeLive : activeReplay;
   const activeNetuid = activeItem?.netuid ?? 127;
-  const testnetMarket = testnetMarketState?.netuid === activeNetuid ? testnetMarketState.market : null;
-  const testnetMarketError = testnetMarketState?.netuid === activeNetuid ? testnetMarketState.error : null;
+  const mainnetMarket = mainnetMarketState?.netuid === activeNetuid ? mainnetMarketState.market : null;
+  const mainnetMarketError = mainnetMarketState?.netuid === activeNetuid ? mainnetMarketState.error : null;
 
   async function handleLiveScore(netuid: number) {
     if (!liveApiConfigured || scoringNetuid !== null) return;
@@ -212,22 +212,22 @@ export function ShortingShowcase({
     }
   }
 
-  async function handleCheckTestnetMarket(netuid: number) {
-    setTestnetMarketLoading(true);
-    setTestnetMarketState(null);
+  async function handleCheckMainnetMarket(netuid: number) {
+    setMainnetMarketLoading(true);
+    setMainnetMarketState(null);
     try {
-      const res = await fetch(`/api/shorting/testnet?netuid=${netuid}`);
-      const body = (await res.json()) as TestnetMarket & { error?: string };
+      const res = await fetch(`/api/shorting/mainnet?netuid=${netuid}`);
+      const body = (await res.json()) as LendingMarket & { error?: string };
       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
-      setTestnetMarketState({ netuid, market: body, error: null });
+      setMainnetMarketState({ netuid, market: body, error: null });
     } catch (err: unknown) {
-      setTestnetMarketState({
+      setMainnetMarketState({
         netuid,
         market: null,
-        error: err instanceof Error ? err.message : 'Could not reach testnet RPC.',
+        error: err instanceof Error ? err.message : 'Could not reach mainnet RPC.',
       });
     } finally {
-      setTestnetMarketLoading(false);
+      setMainnetMarketLoading(false);
     }
   }
 
@@ -242,8 +242,16 @@ export function ShortingShowcase({
   const verdict = activeItem ? buildVerdict(activeItem.name, activeItem.netuid, activeItem.custom, cutoffs) : null;
   const whyTags = activeItem ? buildWhyTags(activeItem.features) : [];
   const sim = activeItem
-    ? simulateV502Short(notionalTao, activeItem.features, activeItem.custom, testnetParams?.cover_multiple ?? 4.0)
+    ? simulateMainnetShort(notionalTao, activeItem.features, activeItem.custom, mainnetParams?.cover_multiple ?? 4.0, {
+        maxShortSharePct: mainnetParams?.max_short_share_pct,
+        liveCapRoomTao: mainnetMarket?.exists ? mainnetMarket.cap_room_tao : undefined,
+        minNotionalTao: mainnetParams?.min_notional_tao,
+      })
     : null;
+  const liveSpecVersion = mainnetParams?.spec_version ?? 506;
+  const liveShortCapPct = mainnetParams?.max_short_share_pct ?? 1;
+  const liveDurationDays = mainnetParams?.max_short_duration_days ?? 7;
+  const liveMinNotional = mainnetParams?.min_notional_tao ?? 10;
 
   const maxBinProb = useMemo(() => {
     if (!activeItem) return 0.4;
@@ -271,7 +279,7 @@ export function ShortingShowcase({
 
   return (
     <>
-      <SectionRow n="01" label="Bittensor V502 Shorting · Subnet 127 Showcase" note="Storm radar, not a price oracle" />
+      <SectionRow n="01" label="Bittensor Mainnet Shorting · Subnet 127 Showcase" note="Storm radar, not a price oracle" />
       <header className={s.hero}>
         <div className={s.scopeRow}>
           <span className={s.pill}>
@@ -279,12 +287,12 @@ export function ShortingShowcase({
             Mainnet snapshot · blk {data.meta.live_snapshot_block.toLocaleString('en-US')} ({data.meta.n_live_subnets} subnets)
           </span>
           <span className={s.pill}>
-            <span className={`${s.dot} ${testnetParams?.is_shorting_enabled ? s.dotLive : ''}`} aria-hidden="true" />
-            {testnetParams
-              ? `Testnet V${testnetParams.spec_version} pallet-lending · shorting ${testnetParams.is_shorting_enabled ? 'ON' : 'OFF'} · ${testnetParams.cover_multiple}× cover · ${testnetParams.max_short_duration_days}d`
-              : testnetParamsError
-                ? `Testnet V502 rules (${testnetParamsError})`
-                : 'Checking Bittensor testnet V502 RPC…'}
+            <span className={`${s.dot} ${mainnetParams?.is_shorting_enabled ? s.dotLive : ''}`} aria-hidden="true" />
+            {mainnetParams
+              ? `Mainnet V${mainnetParams.spec_version} pallet-lending · shorting ${mainnetParams.is_shorting_enabled ? 'ON' : 'OFF'} · ${mainnetParams.cover_multiple}× cover · ${mainnetParams.max_short_share_pct}% cap · ${mainnetParams.max_short_duration_days}d`
+              : mainnetParamsError
+                ? `Mainnet V506 rules (${mainnetParamsError})`
+                : 'Checking Bittensor Mainnet RPC…'}
           </span>
           <span className={s.pill}>
             Trained free on SN127 miners · {data.meta.train_minutes}m · --tier open
@@ -297,9 +305,10 @@ export function ShortingShowcase({
               Bittensor Subnet <span className={s.titleAccent}>Shorting Risk Radar</span>
             </h1>
             <p className={s.lede}>
-              Bittensor&apos;s <code>pallet-lending</code> shorting spec (V502) just went live on testnet: 7-day windows,
-              4× total cover, no intraday liquidation. We trained a custom Zils <code>z3-mini</code> Payoff-Box model on 98
-              days of deep mainnet on-chain behavior to forecast 7-day squeeze traps and tail swings across all 118 subnets.
+              Bittensor&apos;s <code>pallet-lending</code> shorting is live on mainnet: {liveDurationDays}-day windows,{' '}
+              {mainnetParams?.cover_multiple ?? 4}× total cover, {liveShortCapPct}% pool cap, no intraday liquidation. We
+              trained a custom Zils <code>z3-mini</code> Payoff-Box model on 98 days of deep mainnet on-chain behavior to
+              forecast 7-day squeeze traps and tail swings across all 118 subnets.
             </p>
           </div>
 
@@ -559,7 +568,7 @@ export function ShortingShowcase({
                   <div className={s.kpiSub}>
                     {replayOutcome
                       ? `Net short P&L: ${fmtPct(replayOutcome.short_pnl_net_pct, true)}`
-                      : `Est. V502 burn APR: ${activeItem.features.est_short_apr_pct.toFixed(0)}%`}
+                      : `Est. burn APR: ${activeItem.features.est_short_apr_pct.toFixed(0)}%`}
                   </div>
                 </div>
               </div>
@@ -627,13 +636,15 @@ export function ShortingShowcase({
                 </div>
               </div>
 
-              {/* Bottom 2-Card Strip: V502 Simulator + On-Chain Snapshot */}
+              {/* Bottom 2-Card Strip: Mainnet Simulator + On-Chain Snapshot */}
               <div className={s.twoCol}>
                 <div className={s.card}>
                   <div className={s.cardHead}>
                     <div>
-                      <h3 className={s.cardTitle}>Testnet V502 Short Simulator</h3>
-                      <p className={s.cardSub}>SPEC-v2.3 pallet-lending math · 7d max · no intraday liquidation</p>
+                      <h3 className={s.cardTitle}>Mainnet V{liveSpecVersion} Short Simulator</h3>
+                      <p className={s.cardSub}>
+                        Live pallet-lending math · {liveDurationDays}d max · {liveMinNotional} TAO min · no intraday liquidation
+                      </p>
                     </div>
                   </div>
                   <div className={s.simControls}>
@@ -643,12 +654,12 @@ export function ShortingShowcase({
                     <input
                       id="shorting-notional"
                       type="number"
-                      min={10}
+                      min={liveMinNotional}
                       max={10000}
                       step={10}
                       className={s.simInput}
                       value={notionalTao}
-                      onChange={(e) => setNotionalTao(Number(e.target.value) || 10)}
+                      onChange={(e) => setNotionalTao(Number(e.target.value) || liveMinNotional)}
                     />
                   </div>
                   <dl className={s.dl}>
@@ -661,7 +672,11 @@ export function ShortingShowcase({
                       <dd>-{fmtTao(sim.carry7dTao, 2)}</dd>
                     </div>
                     <div className={s.dlRow}>
-                      <dt>Mainnet launch cap (1% of pool)</dt>
+                      <dt>
+                        {mainnetMarket?.exists
+                          ? 'Live Mainnet short cap room'
+                          : `Mainnet short cap (${liveShortCapPct}% of pool)`}
+                      </dt>
                       <dd>{fmtTao(sim.maxLaunchCapTao, 1)}</dd>
                     </div>
                     <div className={s.dlRow}>
@@ -681,7 +696,8 @@ export function ShortingShowcase({
                   </dl>
                   {sim.exceedsLaunchCap && (
                     <div className={s.capWarn}>
-                      Exceeds 1% mainnet launch short cap ({fmtTao(sim.maxLaunchCapTao, 1)}) for this pool.
+                      Exceeds {mainnetMarket?.exists ? 'live Mainnet cap room' : `${liveShortCapPct}% mainnet short cap`} (
+                      {fmtTao(sim.maxLaunchCapTao, 1)}) for this pool.
                     </div>
                   )}
 
@@ -689,22 +705,22 @@ export function ShortingShowcase({
                     <button
                       type="button"
                       className={s.liveBtn}
-                      disabled={testnetMarketLoading}
-                      onClick={() => handleCheckTestnetMarket(activeItem.netuid)}
+                      disabled={mainnetMarketLoading}
+                      onClick={() => handleCheckMainnetMarket(activeItem.netuid)}
                     >
-                      {testnetMarketLoading
-                        ? `Querying testnet SN${activeItem.netuid}…`
-                        : `Check live Testnet V502 market (SN${activeItem.netuid})`}
+                      {mainnetMarketLoading
+                        ? `Querying mainnet SN${activeItem.netuid}…`
+                        : `Check live Mainnet market (SN${activeItem.netuid})`}
                     </button>
-                    {testnetMarket && (
+                    {mainnetMarket && (
                       <div className={s.testnetResult}>
-                        {testnetMarket.exists
-                          ? `Testnet SN${testnetMarket.netuid} (${testnetMarket.latency_ms}ms): pool ${fmtTao(testnetMarket.pool_tao ?? 0, 1)} · short cap room ${fmtTao(testnetMarket.cap_room_tao ?? 0, 1)} · base APR ${testnetMarket.base_rate_pct}% · open short proceeds ${fmtTao(testnetMarket.short_proceeds_total_tao ?? 0, 1)}`
-                          : `Testnet SN${testnetMarket.netuid} (${testnetMarket.latency_ms}ms): no lending market on testnet yet.`}
+                        {mainnetMarket.exists
+                          ? `Mainnet SN${mainnetMarket.netuid} (${mainnetMarket.latency_ms}ms): pool ${fmtTao(mainnetMarket.pool_tao ?? 0, 1)} · short cap room ${fmtTao(mainnetMarket.cap_room_tao ?? 0, 1)} · base APR ${mainnetMarket.base_rate_pct}% · open short proceeds ${fmtTao(mainnetMarket.short_proceeds_total_tao ?? 0, 1)}`
+                          : `Mainnet SN${mainnetMarket.netuid} (${mainnetMarket.latency_ms}ms): no active lending market on mainnet.`}
                       </div>
                     )}
-                    {testnetMarketError && (
-                      <div className={`${s.liveStatus} ${s.liveStatusError}`}>{testnetMarketError}</div>
+                    {mainnetMarketError && (
+                      <div className={`${s.liveStatus} ${s.liveStatusError}`}>{mainnetMarketError}</div>
                     )}
                   </div>
                 </div>
@@ -907,8 +923,8 @@ export function ShortingShowcase({
                 <dd>813 / 233 / 444 subnet-weeks (×4 questions)</dd>
               </div>
               <div className={s.dlRow}>
-                <dt>Testnet protocol spec</dt>
-                <dd>RaoFoundation/subtensor#3379 (V502)</dd>
+                <dt>Mainnet protocol</dt>
+                <dd>pallet-lending (Mainnet V{liveSpecVersion})</dd>
               </div>
             </dl>
             <div style={{ marginTop: 18, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
@@ -933,9 +949,11 @@ export function ShortingShowcase({
         </div>
 
         <p className={s.footnote}>
-          Research showcase only — not financial advice. Mainnet on-chain features are measured at archive block{' '}
-          {data.meta.live_snapshot_block.toLocaleString('en-US')}; shorting mechanics reflect live Bittensor testnet V502{' '}
-          <code>pallet-lending</code> parameters until mainnet activation.
+          Research showcase only — not financial advice. Pre-scored on-chain features are measured at archive block{' '}
+          {data.meta.live_snapshot_block.toLocaleString('en-US')}; live lending caps and market checks read directly from
+          Bittensor Mainnet (V{liveSpecVersion} <code>pallet-lending</code>). Release 505/506 also lifted the UID-0 burn
+          emission penalty and introduced Matured Root Stake; post-upgrade regime shifts are not yet in the pre-505
+          training windows.
         </p>
       </section>
     </>

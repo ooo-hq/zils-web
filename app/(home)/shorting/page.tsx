@@ -10,12 +10,12 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Bittensor Subnet Shorting Risk Radar · Zils',
   description:
-    'Live 7-day squeeze & tail-risk Payoff Box across 118 Bittensor mainnet subnets for the new V502 pallet-lending shorting spec — trained free on Subnet 127 miners in 24 minutes.',
+    'Live 7-day squeeze & tail-risk Payoff Box across 118 Bittensor mainnet subnets for live Mainnet pallet-lending shorting — trained free on Subnet 127 miners in 24 minutes.',
   alternates: { canonical: 'https://shorting.zils.ai' },
   openGraph: {
     title: 'Bittensor Subnet Shorting Risk Radar · Zils',
     description:
-      '~7× squeeze-trap separation (2.3% safest vs 15.7% danger) across 444 held-out subnet-weeks. Explore all 118 mainnet subnets under V502 shorting rules.',
+      '~7× squeeze-trap separation (2.3% safest vs 15.7% danger) across 444 held-out subnet-weeks. Explore all 118 mainnet subnets under live Bittensor Mainnet shorting rules.',
     url: 'https://shorting.zils.ai',
     siteName: 'Zils',
     type: 'website',

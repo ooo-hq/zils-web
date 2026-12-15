@@ -305,18 +305,27 @@ export interface V502Simulation {
   expectedRoePct: number;
 }
 
+export interface ShortSimulationOptions {
+  maxShortSharePct?: number;
+  liveCapRoomTao?: number;
+  minNotionalTao?: number;
+}
+
 export function simulateV502Short(
   notionalTao: number,
   f: ShortingFeatures,
   custom: ShortingScore,
   coverMultiple = 4.0,
+  opts?: ShortSimulationOptions,
 ): V502Simulation {
-  const safeNotional = Math.max(10, Math.min(10_000, Number.isFinite(notionalTao) ? notionalTao : 50));
+  const minNotional = opts?.minNotionalTao && opts.minNotionalTao > 0 ? opts.minNotionalTao : 10;
+  const safeNotional = Math.max(minNotional, Math.min(10_000, Number.isFinite(notionalTao) ? notionalTao : 50));
   const totalCustodyTao = safeNotional * coverMultiple;
   const userCollateralTao = safeNotional * Math.max(0, coverMultiple - 1);
   const carry7dPct = f.est_7d_carry_and_fee_pct;
   const carry7dTao = (safeNotional * carry7dPct) / 100;
-  const maxLaunchCapTao = f.tao_in * 0.01;
+  const sharePct = opts?.maxShortSharePct && opts.maxShortSharePct > 0 ? opts.maxShortSharePct : 1.0;
+  const maxLaunchCapTao = opts?.liveCapRoomTao != null ? opts.liveCapRoomTao : f.tao_in * (sharePct / 100);
   const expectedPnlTao = (safeNotional * custom.exp_short_pnl_pct) / 100;
   const drop20PnlTao = safeNotional * 0.2 - carry7dTao;
   const squeeze30PnlTao = -safeNotional * 0.3 - carry7dTao;
@@ -338,6 +347,8 @@ export function simulateV502Short(
   };
 }
 
+export const simulateMainnetShort = simulateV502Short;
+
 export function hexToBytes(hex: string): Uint8Array {
   const clean = hex.startsWith('0x') ? hex.slice(2) : hex;
   if (clean.length % 2 !== 0) throw new Error('Invalid hex length');
@@ -348,7 +359,7 @@ export function hexToBytes(hex: string): Uint8Array {
   return out;
 }
 
-export interface TestnetParams {
+export interface LendingParams {
   endpoint: string;
   latency_ms: number;
   spec_version: number;
@@ -370,11 +381,13 @@ export interface TestnetParams {
   long_apr_cap_pct: number;
 }
 
+export type TestnetParams = LendingParams;
+
 export function decodeLendingParams(
   paramsHex: string,
   longParamsHex: string,
   meta: { endpoint: string; latency_ms: number; spec_version: number; transaction_version: number },
-): TestnetParams {
+): LendingParams {
   const p = hexToBytes(paramsHex);
   const lp = hexToBytes(longParamsHex);
   if (p.byteLength < 37 || lp.byteLength < 22) {
@@ -420,7 +433,7 @@ export function decodeLendingParams(
   };
 }
 
-export interface TestnetMarket {
+export interface LendingMarket {
   netuid: number;
   exists: boolean;
   latency_ms: number;
@@ -441,13 +454,15 @@ export interface TestnetMarket {
   is_dissolving?: boolean;
 }
 
+export type TestnetMarket = LendingMarket;
+
 function readU128LE(view: DataView, offset: number): bigint {
   const lo = view.getBigUint64(offset, true);
   const hi = view.getBigUint64(offset + 8, true);
   return (hi << BigInt(64)) | lo;
 }
 
-export function decodeLendingMarket(netuid: number, marketHex: string, latencyMs: number): TestnetMarket {
+export function decodeLendingMarket(netuid: number, marketHex: string, latencyMs: number): LendingMarket {
   const raw = hexToBytes(marketHex);
   if (raw.byteLength === 0 || raw[0] === 0) {
     return { netuid, exists: false, latency_ms: latencyMs };
