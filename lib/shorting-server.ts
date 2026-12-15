@@ -3,16 +3,20 @@ import {
   SHORTING_QUESTIONS,
   decodeLendingMarket,
   decodeLendingParams,
+  type LendingMarket,
+  type LendingParams,
   type ReturnBinKey,
   type ShortingScore,
-  type TestnetMarket,
-  type TestnetParams,
 } from './shorting';
 
 export const DEFAULT_CUSTOM_MODEL_ID =
   'zils-adapter-08a46987-a8d7-42ff-9c3c-a454ab49f8e2-4ec7c8d0e12ba073249d67b9dd291bac28d295daf2ae6579af755cd110482b01';
 export const DEFAULT_STOCK_MODEL_ID = 'zils-shared';
-export const TESTNET_RPC_URL = 'https://test.finney.opentensor.ai';
+export const MAINNET_RPC_URL = 'https://entrypoint-finney.opentensor.ai';
+
+export function shortingRpcUrl(): string {
+  return process.env.ZILS_SHORTING_RPC_URL?.trim() || MAINNET_RPC_URL;
+}
 
 export interface LiveStateRecord {
   netuid: number;
@@ -221,8 +225,14 @@ export async function scoreLiveSubnet(
   return value;
 }
 
-async function testnetRpc<T>(method: string, params: unknown[], signal: AbortSignal, send: typeof fetch): Promise<T> {
-  const res = await send(TESTNET_RPC_URL, {
+async function chainRpc<T>(
+  rpcUrl: string,
+  method: string,
+  params: unknown[],
+  signal: AbortSignal,
+  send: typeof fetch,
+): Promise<T> {
+  const res = await send(rpcUrl, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -234,43 +244,48 @@ async function testnetRpc<T>(method: string, params: unknown[], signal: AbortSig
   });
   if (!res.ok) {
     await res.body?.cancel().catch(() => {});
-    throw new ShortingServiceError(`Bittensor testnet RPC returned HTTP ${res.status}.`, 502);
+    throw new ShortingServiceError(`Bittensor mainnet RPC returned HTTP ${res.status}.`, 502);
   }
   const body = (await res.json()) as { result?: T; error?: { message?: string } };
   if (body.error) {
-    throw new ShortingServiceError(body.error.message || 'Bittensor testnet RPC error.', 502);
+    throw new ShortingServiceError(body.error.message || 'Bittensor mainnet RPC error.', 502);
   }
   return body.result as T;
 }
 
-export async function fetchTestnetParams(signal: AbortSignal, send: typeof fetch = fetch): Promise<TestnetParams> {
+export async function fetchMainnetParams(signal: AbortSignal, send: typeof fetch = fetch): Promise<LendingParams> {
+  const rpcUrl = shortingRpcUrl();
   const t0 = performance.now();
   const [ver, paramsHex, longParamsHex] = await Promise.all([
-    testnetRpc<{ specVersion: number; transactionVersion: number }>('state_getRuntimeVersion', [], signal, send),
-    testnetRpc<string>('state_call', ['LendingRuntimeApi_params', '0x'], signal, send),
-    testnetRpc<string>('state_call', ['LendingRuntimeApi_long_params', '0x'], signal, send),
+    chainRpc<{ specVersion: number; transactionVersion: number }>(rpcUrl, 'state_getRuntimeVersion', [], signal, send),
+    chainRpc<string>(rpcUrl, 'state_call', ['LendingRuntimeApi_params', '0x'], signal, send),
+    chainRpc<string>(rpcUrl, 'state_call', ['LendingRuntimeApi_long_params', '0x'], signal, send),
   ]);
   const latencyMs = Number((performance.now() - t0).toFixed(1));
   return decodeLendingParams(paramsHex, longParamsHex, {
-    endpoint: TESTNET_RPC_URL,
+    endpoint: rpcUrl,
     latency_ms: latencyMs,
     spec_version: ver.specVersion,
     transaction_version: ver.transactionVersion,
   });
 }
 
-export async function fetchTestnetMarket(
+export async function fetchMainnetMarket(
   netuid: number,
   signal: AbortSignal,
   send: typeof fetch = fetch,
-): Promise<TestnetMarket> {
+): Promise<LendingMarket> {
   if (!Number.isInteger(netuid) || netuid < 1 || netuid > 65535) {
     throw new ShortingServiceError('Invalid netuid.', 400);
   }
+  const rpcUrl = shortingRpcUrl();
   const t0 = performance.now();
   const lo = (netuid & 0xff).toString(16).padStart(2, '0');
   const hi = ((netuid >> 8) & 0xff).toString(16).padStart(2, '0');
-  const hex = await testnetRpc<string>('state_call', ['LendingRuntimeApi_market', `0x${lo}${hi}`], signal, send);
+  const hex = await chainRpc<string>(rpcUrl, 'state_call', ['LendingRuntimeApi_market', `0x${lo}${hi}`], signal, send);
   const latencyMs = Number((performance.now() - t0).toFixed(1));
   return decodeLendingMarket(netuid, hex, latencyMs);
 }
+
+export const fetchTestnetParams = fetchMainnetParams;
+export const fetchTestnetMarket = fetchMainnetMarket;

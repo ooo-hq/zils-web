@@ -9,14 +9,18 @@ const {
   classifyRiskTier,
   buildVerdict,
   buildWhyTags,
+  simulateMainnetShort,
   simulateV502Short,
   decodeLendingParams,
   decodeLendingMarket,
 } = require('../.private/test-build/shorting.js');
 const {
+  MAINNET_RPC_URL,
   shortingLiveConfig,
   checkRateLimit,
   scoreLiveSubnet,
+  fetchMainnetParams,
+  fetchMainnetMarket,
 } = require('../.private/test-build/shorting-server.js');
 
 const showcaseRaw = JSON.parse(readFileSync(join(__dirname, '../data/shorting-showcase.json'), 'utf8'));
@@ -71,42 +75,33 @@ test('verdict, why-tags, and V502 simulator compute exact collateral and caps', 
   assert.equal(sim.userCollateralTao, 150);
   assert.equal(sim.maxLaunchCapTao, sn127.features.tao_in * 0.01);
   assert.equal(sim.exceedsLaunchCap, 50 > sim.maxLaunchCapTao);
+
+  const liveSim = simulateMainnetShort(20, sn127.features, sn127.custom, 4.0, {
+    maxShortSharePct: 1.0,
+    liveCapRoomTao: 13.58,
+    minNotionalTao: 10,
+  });
+  assert.equal(liveSim.maxLaunchCapTao, 13.58);
+  assert.equal(liveSim.exceedsLaunchCap, true);
 });
 
-test('SCALE decoders parse V502 pallet-lending params and empty/populated markets', () => {
-  // Build synthetic V502 params payload: shorting=true, cover=40000, max_share=5000, dur=50400, min=10 TAO, apr=1800, margin=500, cap=20000, interval=1800
-  const p = new ArrayBuffer(37);
-  const pv = new DataView(p);
-  pv.setUint8(0, 1);
-  pv.setUint32(1, 40000, true);
-  pv.setUint32(5, 5000, true);
-  pv.setUint32(9, 50400, true);
-  pv.setBigUint64(13, BigInt(10_000_000_000), true);
-  pv.setUint32(21, 1800, true);
-  pv.setUint32(25, 500, true);
-  pv.setUint32(29, 20000, true);
-  pv.setUint32(33, 1800, true);
+test('SCALE decoders parse live Mainnet V506 pallet-lending payloads and RPC targets Finney mainnet', async () => {
+  assert.equal(MAINNET_RPC_URL, 'https://entrypoint-finney.opentensor.ai');
 
-  const lp = new ArrayBuffer(22);
-  const lpv = new DataView(lp);
-  lpv.setUint8(0, 0);
-  lpv.setUint8(1, 0);
-  lpv.setUint32(2, 10000, true);
-  lpv.setUint32(6, 5000, true);
-  lpv.setUint32(10, 50400, true);
-  lpv.setUint32(14, 1800, true);
-  lpv.setUint32(18, 20000, true);
+  // Exact payloads captured from Bittensor Mainnet block 9,729,819 (specVersion 506)
+  const mainnetParamsHex = '0x01409c000064000000e0c4000000e40b540200000008070000f4010000204e000008070000';
+  const mainnetLongParamsHex = '0x00001027000064000000e0c4000008070000204e0000';
 
-  const toHex = (buf) => '0x' + Buffer.from(buf).toString('hex');
-  const decoded = decodeLendingParams(toHex(p), toHex(lp), {
-    endpoint: 'https://test.finney.opentensor.ai',
+  const decoded = decodeLendingParams(mainnetParamsHex, mainnetLongParamsHex, {
+    endpoint: MAINNET_RPC_URL,
     latency_ms: 42,
-    spec_version: 502,
+    spec_version: 506,
     transaction_version: 3,
   });
   assert.equal(decoded.is_shorting_enabled, true);
   assert.equal(decoded.is_longing_enabled, false);
   assert.equal(decoded.cover_multiple, 4);
+  assert.equal(decoded.max_short_share_pct, 1);
   assert.equal(decoded.max_short_duration_days, 7);
   assert.equal(decoded.min_notional_tao, 10);
   assert.equal(decoded.short_apr_floor_pct, 18);
@@ -115,6 +110,30 @@ test('SCALE decoders parse V502 pallet-lending params and empty/populated market
 
   const noneMarket = decodeLendingMarket(99, '0x00', 12);
   assert.equal(noneMarket.exists, false);
+
+  const seenUrls = [];
+  const mockRpc = async (url, opts) => {
+    seenUrls.push(url);
+    const body = JSON.parse(opts.body);
+    if (body.method === 'state_getRuntimeVersion') {
+      return new Response(JSON.stringify({ result: { specVersion: 506, transactionVersion: 3 } }), { status: 200 });
+    }
+    if (body.params[0] === 'LendingRuntimeApi_params') {
+      return new Response(JSON.stringify({ result: mainnetParamsHex }), { status: 200 });
+    }
+    if (body.params[0] === 'LendingRuntimeApi_long_params') {
+      return new Response(JSON.stringify({ result: mainnetLongParamsHex }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ result: '0x00' }), { status: 200 });
+  };
+
+  const liveParams = await fetchMainnetParams(new AbortController().signal, mockRpc);
+  assert.equal(liveParams.spec_version, 506);
+  assert.equal(liveParams.max_short_share_pct, 1);
+  assert.ok(seenUrls.every((u) => u === MAINNET_RPC_URL));
+
+  const emptyMarket = await fetchMainnetMarket(127, new AbortController().signal, mockRpc);
+  assert.equal(emptyMarket.exists, false);
 });
 
 test('shorting live server config never simulates when unconfigured and enforces rate limits', async () => {
