@@ -1,0 +1,1108 @@
+[
+  {
+    "track": "Choice",
+    "name": "Banking77 \u00b7 shared cases",
+    "scope": "Paired replay",
+    "date": "2026-12-14",
+    "cases": 1497,
+    "metric": "Accuracy",
+    "secondary": "Macro F1",
+    "description": "Compare six systems on the same messages across 77 banking intents.",
+    "notes": "Exact text and label matches between two archives. Three of the original 1,500 messages were excluded. Prompts and training differ. GPT returned a label only, so this table uses macro F1 instead of Brier loss.",
+    "source": "Zils \u00b7 November and December 2026 runs",
+    "rows": [
+      {
+        "model": "Zils d3-mini",
+        "method": "Trained adapter",
+        "score": 0.941,
+        "secondary": 0.941,
+        "runs": 3
+      },
+      {
+        "model": "d3-mini",
+        "method": "Zero-shot base",
+        "score": 0.921,
+        "secondary": 0.918,
+        "runs": 1
+      },
+      {
+        "model": "ModernBERT-base",
+        "method": "Fine-tuned",
+        "score": 0.908,
+        "secondary": 0.908,
+        "runs": 3
+      },
+      {
+        "model": "Opus 5.5",
+        "method": "20 examples",
+        "score": 0.888,
+        "secondary": 0.885,
+        "runs": 1
+      },
+      {
+        "model": "TF-IDF",
+        "method": "Logistic regression",
+        "score": 0.837,
+        "secondary": 0.838,
+        "runs": 1
+      },
+      {
+        "model": "GPT-6.1 Sol",
+        "method": "Zero-shot enum",
+        "score": 0.863,
+        "secondary": 0.858,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Choice",
+    "name": "Banking77",
+    "date": "2026-12-09",
+    "scope": "Held-out test",
+    "cases": 1500,
+    "metric": "Accuracy",
+    "secondary": "Brier loss",
+    "description": "Choose one of 77 banking intents for each customer message.",
+    "notes": "The full training split contains 3,000 examples.",
+    "source": "Zils classifier comparison \u00b7 full label budget",
+    "rows": [
+      {
+        "model": "Zils d3-mini",
+        "method": "Trained adapter",
+        "score": 0.94,
+        "secondary": 0.0993,
+        "runs": 3
+      },
+      {
+        "model": "d3-mini",
+        "method": "Zero-shot base",
+        "score": 0.92,
+        "secondary": 0.1278,
+        "runs": 1
+      },
+      {
+        "model": "ModernBERT-base",
+        "method": "Fine-tuned",
+        "score": 0.907,
+        "secondary": 0.1395,
+        "runs": 3
+      },
+      {
+        "model": "Opus 5.5",
+        "method": "20 examples",
+        "score": 0.887,
+        "secondary": 0.1798,
+        "runs": 1
+      },
+      {
+        "model": "TF-IDF",
+        "method": "Logistic regression",
+        "score": 0.837,
+        "secondary": 0.2421,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Choice",
+    "name": "ABCD",
+    "date": "2026-12-09",
+    "scope": "Held-out test",
+    "cases": 451,
+    "metric": "Accuracy",
+    "secondary": "Brier loss",
+    "description": "Pick the next support action from 30 options.",
+    "notes": "This uses the 451-case suite split. Prior exposure to this public task is possible.",
+    "source": "Zils classifier comparison \u00b7 full label budget",
+    "rows": [
+      {
+        "model": "Zils d3-mini",
+        "method": "Trained adapter",
+        "score": 0.824,
+        "secondary": 0.2652,
+        "runs": 3
+      },
+      {
+        "model": "d3-mini",
+        "method": "Zero-shot base",
+        "score": 0.481,
+        "secondary": 0.6475,
+        "runs": 1
+      },
+      {
+        "model": "ModernBERT-base",
+        "method": "Fine-tuned",
+        "score": 0.744,
+        "secondary": 0.374,
+        "runs": 3
+      },
+      {
+        "model": "Opus 5.5",
+        "method": "20 examples",
+        "score": 0.854,
+        "secondary": 0.2338,
+        "runs": 1
+      },
+      {
+        "model": "TF-IDF",
+        "method": "Logistic regression",
+        "score": 0.687,
+        "secondary": 0.4385,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Choice",
+    "name": "ABCD \u00b7 500 actions",
+    "scope": "Reused test",
+    "date": "2026-10-09",
+    "cases": 500,
+    "metric": "Accuracy",
+    "secondary": "Brier loss",
+    "description": "Choose the next support action from 30 options using the same conversation and workflow catalog.",
+    "notes": "Separate from the 451-case split. Both adapters used 1,024 training examples with different option sampling. This test was reused across studies. Accuracy uses returned choices, including one Jev answer below its highest reported probability. Brier loss uses normalized probabilities.",
+    "source": "Zils \u00b7 ABCD tool selection",
+    "rows": [
+      {
+        "model": "Jev 1.13.0",
+        "method": "Hosted choice",
+        "score": 0.706,
+        "secondary": 0.4035,
+        "runs": 1
+      },
+      {
+        "model": "JevK5",
+        "method": "Trained adapter",
+        "score": 0.792,
+        "secondary": 0.3375,
+        "runs": 1
+      },
+      {
+        "model": "JevK5",
+        "method": "Shared base",
+        "score": 0.578,
+        "secondary": 0.6169,
+        "runs": 1
+      },
+      {
+        "model": "GLiNER2.5-Decide",
+        "method": "Trained adapter",
+        "score": 0.604,
+        "secondary": 0.5369,
+        "runs": 1
+      },
+      {
+        "model": "GLiNER2.5-Decide",
+        "method": "Base model",
+        "score": 0.234,
+        "secondary": 0.9357,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Choice",
+    "name": "Flight delay",
+    "date": "2026-12-09",
+    "scope": "Held-out test",
+    "cases": 1024,
+    "metric": "Accuracy",
+    "secondary": "Brier loss",
+    "description": "Predict whether a flight will be delayed.",
+    "notes": "Always choosing the majority class gets 80.4% accuracy here. Compare probability quality, too.",
+    "source": "Zils classifier comparison \u00b7 full label budget",
+    "rows": [
+      {
+        "model": "Zils d3-mini",
+        "method": "Trained adapter",
+        "score": 0.804,
+        "secondary": 0.3108,
+        "runs": 3
+      },
+      {
+        "model": "d3-mini",
+        "method": "Zero-shot base",
+        "score": 0.804,
+        "secondary": 0.3334,
+        "runs": 1
+      },
+      {
+        "model": "ModernBERT-base",
+        "method": "Fine-tuned",
+        "score": 0.803,
+        "secondary": 0.3114,
+        "runs": 3
+      },
+      {
+        "model": "Opus 5.5",
+        "method": "20 examples",
+        "score": 0.804,
+        "secondary": 0.3047,
+        "runs": 1
+      },
+      {
+        "model": "TF-IDF",
+        "method": "Logistic regression",
+        "score": 0.804,
+        "secondary": 0.3105,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Choice",
+    "name": "Prompt injection",
+    "date": "2026-12-09",
+    "scope": "Held-out test",
+    "cases": 116,
+    "metric": "Accuracy",
+    "secondary": "Brier loss",
+    "description": "Identify text labeled as a prompt injection.",
+    "notes": "This small public split has only 116 test examples.",
+    "source": "Zils classifier comparison \u00b7 full label budget",
+    "rows": [
+      {
+        "model": "Zils d3-mini",
+        "method": "Trained adapter",
+        "score": 0.94,
+        "secondary": 0.121,
+        "runs": 3
+      },
+      {
+        "model": "d3-mini",
+        "method": "Zero-shot base",
+        "score": 0.905,
+        "secondary": 0.1714,
+        "runs": 1
+      },
+      {
+        "model": "ModernBERT-base",
+        "method": "Fine-tuned",
+        "score": 0.971,
+        "secondary": 0.0538,
+        "runs": 3
+      },
+      {
+        "model": "Opus 5.5",
+        "method": "20 examples",
+        "score": 0.948,
+        "secondary": 0.0804,
+        "runs": 1
+      },
+      {
+        "model": "TF-IDF",
+        "method": "Logistic regression",
+        "score": 0.836,
+        "secondary": 0.2075,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Choice",
+    "name": "SMS spam",
+    "date": "2026-12-09",
+    "scope": "Held-out test",
+    "cases": 1500,
+    "metric": "Accuracy",
+    "secondary": "Brier loss",
+    "description": "Decide whether a message is spam.",
+    "notes": "Prior exposure to this widely used public dataset is possible.",
+    "source": "Zils classifier comparison \u00b7 full label budget",
+    "rows": [
+      {
+        "model": "Zils d3-mini",
+        "method": "Trained adapter",
+        "score": 0.997,
+        "secondary": 0.0057,
+        "runs": 3
+      },
+      {
+        "model": "d3-mini",
+        "method": "Zero-shot base",
+        "score": 0.986,
+        "secondary": 0.0221,
+        "runs": 1
+      },
+      {
+        "model": "ModernBERT-base",
+        "method": "Fine-tuned",
+        "score": 0.991,
+        "secondary": 0.0131,
+        "runs": 3
+      },
+      {
+        "model": "Opus 5.5",
+        "method": "20 examples",
+        "score": 0.996,
+        "secondary": 0.0047,
+        "runs": 1
+      },
+      {
+        "model": "TF-IDF",
+        "method": "Logistic regression",
+        "score": 0.987,
+        "secondary": 0.019,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Choice",
+    "name": "Civil Comments",
+    "date": "2026-12-09",
+    "scope": "Held-out test",
+    "cases": 1500,
+    "metric": "Accuracy",
+    "secondary": "Brier loss",
+    "description": "Identify comments with a toxicity label of at least 0.5.",
+    "notes": "The test cases come from the Civil Comments test split.",
+    "source": "Zils classifier comparison \u00b7 full label budget",
+    "rows": [
+      {
+        "model": "Zils d3-mini",
+        "method": "Trained adapter",
+        "score": 0.945,
+        "secondary": 0.0891,
+        "runs": 3
+      },
+      {
+        "model": "d3-mini",
+        "method": "Zero-shot base",
+        "score": 0.929,
+        "secondary": 0.1052,
+        "runs": 1
+      },
+      {
+        "model": "ModernBERT-base",
+        "method": "Fine-tuned",
+        "score": 0.928,
+        "secondary": 0.1107,
+        "runs": 3
+      },
+      {
+        "model": "Opus 5.5",
+        "method": "20 examples",
+        "score": 0.929,
+        "secondary": 0.1071,
+        "runs": 1
+      },
+      {
+        "model": "TF-IDF",
+        "method": "Logistic regression",
+        "score": 0.919,
+        "secondary": 0.1393,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Span",
+    "name": "Named entities",
+    "date": "2026-12-14",
+    "scope": "Synthetic pilot",
+    "cases": 40,
+    "metric": "Exact span F1",
+    "secondary": "Character F1",
+    "description": "Find people, organizations and locations in text.",
+    "notes": "Eight cases have no answer. Each model used its default thresholds. Only the first prediction per case counts. These examples follow a small set of templates.",
+    "source": "Zils \u00b7 October and December 2026 runs",
+    "rows": [
+      {
+        "model": "Vela3-mini",
+        "method": "Native span",
+        "score": 0.945,
+        "secondary": 0.951,
+        "runs": 1
+      },
+      {
+        "model": "Vela3-fast",
+        "method": "Native span",
+        "score": 1.0,
+        "secondary": 1.0,
+        "runs": 1
+      },
+      {
+        "model": "GLiNER2-base v1",
+        "method": "Long-text extraction",
+        "score": 1.0,
+        "secondary": 1.0,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Span",
+    "name": "Contact details",
+    "date": "2026-12-14",
+    "scope": "Synthetic pilot",
+    "cases": 40,
+    "metric": "Exact span F1",
+    "secondary": "Character F1",
+    "description": "Locate names, emails and phone numbers.",
+    "notes": "Eight cases have no answer. Each model used its default thresholds. Only the first prediction per case counts. These examples follow a small set of templates.",
+    "source": "Zils \u00b7 October and December 2026 runs",
+    "rows": [
+      {
+        "model": "Vela3-mini",
+        "method": "Native span",
+        "score": 0.692,
+        "secondary": 0.988,
+        "runs": 1
+      },
+      {
+        "model": "Vela3-fast",
+        "method": "Native span",
+        "score": 0.66,
+        "secondary": 0.95,
+        "runs": 1
+      },
+      {
+        "model": "GLiNER2-base v1",
+        "method": "Long-text extraction",
+        "score": 1.0,
+        "secondary": 1.0,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Span",
+    "name": "Evidence sentences",
+    "date": "2026-12-14",
+    "scope": "Synthetic pilot",
+    "cases": 40,
+    "metric": "Exact span F1",
+    "secondary": "Character F1",
+    "description": "Locate the sentence that answers a timetable question.",
+    "notes": "Eight cases have no answer. Each model used its default thresholds. Only the first prediction per case counts. These examples follow a small set of templates. GLiNER2 was evaluated only on entity extraction.",
+    "source": "Zils \u00b7 October and December 2026 runs",
+    "rows": [
+      {
+        "model": "Vela3-mini",
+        "method": "Native span",
+        "score": 1.0,
+        "secondary": 1.0,
+        "runs": 1
+      },
+      {
+        "model": "Vela3-fast",
+        "method": "Native span",
+        "score": 1.0,
+        "secondary": 1.0,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Box",
+    "name": "VisA defects",
+    "scope": "Held-out test",
+    "date": "2026-10-19",
+    "cases": 122,
+    "metric": "Mean IoU",
+    "secondary": "Hits \u2265 0.5",
+    "description": "Locate a single defect in a product photograph.",
+    "notes": "Multiple defects and thin boxes were excluded. Every image contains a target. Jev predicts a box directly. The d3 decoder sorts four predicted edges. The adapter trained on separate images from both tasks.",
+    "source": "Zils \u00b7 October box comparison",
+    "rows": [
+      {
+        "model": "d3-mini v1",
+        "method": "Base model",
+        "score": 0.037,
+        "secondary": 0,
+        "runs": 1
+      },
+      {
+        "model": "d3-mini v1",
+        "method": "Box adapter",
+        "score": 0.355,
+        "secondary": 42,
+        "runs": 1
+      },
+      {
+        "model": "Jev 1.14.0",
+        "method": "Native box",
+        "score": 0.243,
+        "secondary": 20,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Box",
+    "name": "Synthetic shapes",
+    "scope": "Synthetic test",
+    "date": "2026-10-19",
+    "cases": 100,
+    "metric": "Mean IoU",
+    "secondary": "Hits \u2265 0.5",
+    "description": "Locate the requested shape in a generated scene.",
+    "notes": "These are generated shapes only. Every image contains a target. Jev predicts a box directly. The d3 decoder sorts four predicted edges. The adapter trained on separate images from both tasks.",
+    "source": "Zils \u00b7 October box comparison",
+    "rows": [
+      {
+        "model": "d3-mini v1",
+        "method": "Base model",
+        "score": 0.122,
+        "secondary": 4,
+        "runs": 1
+      },
+      {
+        "model": "d3-mini v1",
+        "method": "Box adapter",
+        "score": 0.859,
+        "secondary": 96,
+        "runs": 1
+      },
+      {
+        "model": "Jev 1.14.0",
+        "method": "Native box",
+        "score": 0.767,
+        "secondary": 95,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Box",
+    "name": "Everyday objects",
+    "date": "2026-10-20",
+    "scope": "Development set",
+    "cases": 13,
+    "metric": "Mean IoU",
+    "secondary": "Hits \u2265 0.5",
+    "description": "Locate a requested object in a photograph.",
+    "notes": "Overlap covers 13 target-present photos only. All four configurations rejected ten additional absent targets. Scenes repeat. The same research adapter was used on both bases.",
+    "source": "Zils box transfer study",
+    "rows": [
+      {
+        "model": "d3-mini v1",
+        "method": "Base model",
+        "score": 0.523,
+        "secondary": 7,
+        "runs": 1
+      },
+      {
+        "model": "d3-mini v1",
+        "method": "Box adapter",
+        "score": 0.925,
+        "secondary": 13,
+        "runs": 1
+      },
+      {
+        "model": "d3-mini r5",
+        "method": "Base model",
+        "score": 0.543,
+        "secondary": 8,
+        "runs": 1
+      },
+      {
+        "model": "d3-mini r5",
+        "method": "Box adapter",
+        "score": 0.929,
+        "secondary": 13,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Match",
+    "name": "MCP arguments",
+    "date": "2026-12-14",
+    "scope": "Trace replay",
+    "cases": 178,
+    "metric": "Accuracy",
+    "secondary": "False binds",
+    "description": "Recover the recorded ID from recent tool results. Return none if the ID is missing.",
+    "notes": "Accuracy measures agreement with recorded arguments across 25 sessions. False binds count guesses on the 44 cases with no matching ID. Lower is better. We excluded calls with fewer than two or more than twelve candidates.",
+    "source": "Zils \u00b7 Masked MCP calls",
+    "rows": [
+      {
+        "model": "Most recent",
+        "method": "First ID by recency",
+        "score": 0.427,
+        "secondary": 44,
+        "runs": 1
+      },
+      {
+        "model": "Recent by type",
+        "method": "Latest compatible ID",
+        "score": 0.567,
+        "secondary": 37,
+        "runs": 1
+      },
+      {
+        "model": "Unique by type",
+        "method": "Require one candidate",
+        "score": 0.258,
+        "secondary": 1,
+        "runs": 1
+      },
+      {
+        "model": "d3-mini Q4",
+        "method": "Local choice",
+        "score": 0.534,
+        "secondary": 37,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Keep",
+    "name": "Tool output",
+    "date": "2026-12-14",
+    "scope": "Trace replay",
+    "cases": 22,
+    "metric": "All retained",
+    "secondary": "IDs kept",
+    "description": "Keep up to 25% of each tool result. How often do all new identifiers reused in the next command survive?",
+    "notes": "One output per task, limited to successful runs with observed reuse. The 22 cases contain 50 reused identifiers in total. Only 20 cases could fit all required blocks. This measures retention, not whether a coding task would still succeed.",
+    "source": "Zils \u00b7 Terminal-Bench 2 replay",
+    "rows": [
+      {
+        "model": "First blocks",
+        "method": "Block order",
+        "score": 0.364,
+        "secondary": 11,
+        "runs": 1
+      },
+      {
+        "model": "Last blocks",
+        "method": "Block order",
+        "score": 0.318,
+        "secondary": 9,
+        "runs": 1
+      },
+      {
+        "model": "Both ends",
+        "method": "Block order",
+        "score": 0.364,
+        "secondary": 10,
+        "runs": 1
+      },
+      {
+        "model": "BM25",
+        "method": "Relevance ranking",
+        "score": 0.318,
+        "secondary": 18,
+        "runs": 1
+      },
+      {
+        "model": "MiniLM",
+        "method": "Relevance ranking",
+        "score": 0.455,
+        "secondary": 27,
+        "runs": 1
+      },
+      {
+        "model": "d3-mini Q4",
+        "method": "Relevance ranking",
+        "score": 0.318,
+        "secondary": 18,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Keep",
+    "name": "Python repairs",
+    "date": "2026-12-14",
+    "scope": "Synthetic pilot",
+    "cases": 16,
+    "metric": "Tests pass",
+    "secondary": "Input tokens",
+    "description": "Choose one of four fixes from the test log. A repair passes only when all 12 unit tests succeed.",
+    "notes": "Same 16 defects in each row. Input tokens sum all d3-mini calls, including selection. MiniLM runs separately on CPU. Its CPU work is excluded. These short Python logs put the failure summary last.",
+    "source": "Zils \u00b7 Local d3-mini Q4",
+    "rows": [
+      {
+        "model": "Full log",
+        "method": "Control",
+        "score": 1.0,
+        "secondary": 11352,
+        "runs": 1
+      },
+      {
+        "model": "No log",
+        "method": "Control",
+        "score": 0.25,
+        "secondary": 2528,
+        "runs": 1
+      },
+      {
+        "model": "First blocks",
+        "method": "25% log budget",
+        "score": 0.625,
+        "secondary": 4165,
+        "runs": 1
+      },
+      {
+        "model": "Last blocks",
+        "method": "25% log budget",
+        "score": 0.9375,
+        "secondary": 4556,
+        "runs": 1
+      },
+      {
+        "model": "Failure keywords",
+        "method": "25% log budget",
+        "score": 0.9375,
+        "secondary": 4627,
+        "runs": 1
+      },
+      {
+        "model": "MiniLM",
+        "method": "25% log budget",
+        "score": 1.0,
+        "secondary": 4717,
+        "runs": 1
+      },
+      {
+        "model": "d3-mini Q4",
+        "method": "25% log budget",
+        "score": 1.0,
+        "secondary": 15811,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Keep",
+    "name": "Evidence lines",
+    "date": "2026-12-14",
+    "scope": "Held-out replay",
+    "cases": 401,
+    "metric": "All retained",
+    "secondary": "Lines kept",
+    "description": "Given a focused question, keep every marked line within 25% of each tool output.",
+    "notes": "Lines kept counts the 5,709 marked lines that survive across 120 issues. We excluded synthetic and irrelevant outputs and five label disagreements. Nearby search extends BM25 matches by up to four lines. This measures evidence retention only.",
+    "source": "Squeez \u00b7 SWE subset \u00b7 Local evaluation",
+    "rows": [
+      {
+        "model": "Boosted trees",
+        "method": "Focused question",
+        "score": 0.57357,
+        "secondary": 3499,
+        "runs": 1
+      },
+      {
+        "model": "BM25 + nearby",
+        "method": "\u00b14 lines",
+        "score": 0.51621,
+        "secondary": 3193,
+        "runs": 1
+      },
+      {
+        "model": "BM25",
+        "method": "Individual lines",
+        "score": 0.34913,
+        "secondary": 2086,
+        "runs": 1
+      },
+      {
+        "model": "First lines",
+        "method": "Position",
+        "score": 0.23691,
+        "secondary": 1924,
+        "runs": 1
+      },
+      {
+        "model": "Both ends",
+        "method": "Position",
+        "score": 0.22693,
+        "secondary": 1616,
+        "runs": 1
+      },
+      {
+        "model": "Last lines",
+        "method": "Position",
+        "score": 0.202,
+        "secondary": 1360,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Keep",
+    "name": "Agent intent",
+    "date": "2026-12-14",
+    "scope": "Paired replay",
+    "cases": 226,
+    "metric": "All retained",
+    "secondary": "Lines kept",
+    "description": "How much does a focused question help when the selector can keep 25% of the output?",
+    "notes": "Same 226 outputs with an available issue description and 3,950 marked lines. The focused question comes from the dataset. Issue input includes the command. The retrained model learned from issues and commands. No agent generated the questions in this test.",
+    "source": "Squeez \u00b7 Paired subset of Evidence lines",
+    "rows": [
+      {
+        "model": "Trees \u00b7 focused",
+        "method": "Focused question",
+        "score": 0.5531,
+        "secondary": 2314,
+        "runs": 1
+      },
+      {
+        "model": "BM25 \u00b7 focused",
+        "method": "With nearby lines",
+        "score": 0.4646,
+        "secondary": 2124,
+        "runs": 1
+      },
+      {
+        "model": "BM25 \u00b7 issue",
+        "method": "With nearby lines",
+        "score": 0.22566,
+        "secondary": 1214,
+        "runs": 1
+      },
+      {
+        "model": "Retrained trees",
+        "method": "Issue + command",
+        "score": 0.22124,
+        "secondary": 1268,
+        "runs": 1
+      },
+      {
+        "model": "Trees \u00b7 issue",
+        "method": "Issue + command",
+        "score": 0.20354,
+        "secondary": 1265,
+        "runs": 1
+      },
+      {
+        "model": "Trees \u00b7 unrelated",
+        "method": "Different issue\u2019s question",
+        "score": 0.06637,
+        "secondary": 953,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Keep",
+    "name": "Adapter training",
+    "date": "2026-12-14",
+    "scope": "Training pilot",
+    "cases": 148,
+    "metric": "All retained",
+    "secondary": "Lines kept",
+    "description": "Does training a small adapter help MiniLM retain every marked line under a 25% budget?",
+    "notes": "Same 148 file reads from 91 issues, with 3,598 marked lines. Rank ten-line blocks using a dataset question or the issue and command. Each rank-16 adapter trained separately on 96 or 768 file reads. All four comparisons with frozen MiniLM include zero gain in their 95% intervals.",
+    "source": "Squeez \u00b7 MiniLM retrieval adapters \u00b7 Local CPU",
+    "rows": [
+      {
+        "model": "MiniLM \u00b7 focus",
+        "method": "Frozen",
+        "score": 0.31081,
+        "secondary": 1626,
+        "runs": 1
+      },
+      {
+        "model": "MiniLM + 96 \u00b7 focus",
+        "method": "96 examples",
+        "score": 0.26351,
+        "secondary": 1604,
+        "runs": 1
+      },
+      {
+        "model": "MiniLM + 768 \u00b7 focus",
+        "method": "768 examples",
+        "score": 0.27703,
+        "secondary": 1494,
+        "runs": 1
+      },
+      {
+        "model": "BM25 \u00b7 focus",
+        "method": "Keyword search",
+        "score": 0.33784,
+        "secondary": 1822,
+        "runs": 1
+      },
+      {
+        "model": "MiniLM \u00b7 issue",
+        "method": "Frozen",
+        "score": 0.12838,
+        "secondary": 1043,
+        "runs": 1
+      },
+      {
+        "model": "MiniLM + 96 \u00b7 issue",
+        "method": "96 examples",
+        "score": 0.13514,
+        "secondary": 979,
+        "runs": 1
+      },
+      {
+        "model": "MiniLM + 768 \u00b7 issue",
+        "method": "768 examples",
+        "score": 0.09459,
+        "secondary": 1049,
+        "runs": 1
+      },
+      {
+        "model": "BM25 \u00b7 issue",
+        "method": "Keyword search",
+        "score": 0.12162,
+        "secondary": 1031,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Match",
+    "name": "Column mapping",
+    "date": "2026-12-14",
+    "scope": "Synthetic pilot",
+    "cases": 3,
+    "metric": "Exact assignment",
+    "secondary": "Fields matched",
+    "description": "Map a set of requested fields to source columns. Missing fields can stay empty.",
+    "notes": "Only three separate synthetic cases, excluding the development examples. Matching uses a one-to-one assignment decoder. This pilot cannot establish general accuracy.",
+    "source": "Zils Decision Lab",
+    "rows": [
+      {
+        "model": "d3-mini Q4_K_M",
+        "method": "Choice + assignment",
+        "score": 1,
+        "secondary": 9,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Supersession",
+    "name": "WikiFactDiff \u00b7 atomic updates",
+    "scope": "Held-out test",
+    "date": "2026-12-15",
+    "cases": 100,
+    "metric": "Exact target",
+    "secondary": "False links",
+    "description": "Identify which prior atomic fact a real Wikidata update replaces among five candidates (including same-entity different-attribute and same-relation distractors).",
+    "notes": "100 stratified Wikidata replacements across 46 relations (unique subjects, drawn from 1,054 qualifying rows; excludes the remaining 954 rows and non-replacement rows). False links counts the paired 100 absent-target cases where the old fact is removed. Zils adapter trained on 690 strictly entity-disjoint pairs (61 seen and 39 unseen holdout relations). Exact replace (excluding duplicate labels): Opus 87, Zils adapter 85, stock d3-mini 76, Haiku 70; absent false replaces: Zils adapter 2, Haiku 2, Opus 5, stock d3-mini 7.",
+    "source": "Orange/WikiFactDiff (CC BY-SA 4.0) \u00b7 Zils December 2026 study",
+    "rows": [
+      {
+        "model": "Opus 5.5",
+        "method": "12 examples \u00b7 effort low",
+        "score": 0.89,
+        "secondary": 11,
+        "runs": 1
+      },
+      {
+        "model": "Zils d3-mini",
+        "method": "Trained adapter ($2)",
+        "score": 0.85,
+        "secondary": 8,
+        "runs": 1
+      },
+      {
+        "model": "d3-mini",
+        "method": "Zero-shot hosted",
+        "score": 0.79,
+        "secondary": 13,
+        "runs": 1
+      },
+      {
+        "model": "Haiku 5.5",
+        "method": "12 examples",
+        "score": 0.73,
+        "secondary": 9,
+        "runs": 1
+      },
+      {
+        "model": "MiniLM",
+        "method": "Cosine \u00b7 <=8 false links",
+        "score": 0.1,
+        "secondary": 8,
+        "runs": 1
+      },
+      {
+        "model": "Word Dice",
+        "method": "Lexical \u00b7 <=16 false links",
+        "score": 0.0,
+        "secondary": 10,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Supersession",
+    "name": "Memory histories \u00b7 blind",
+    "scope": "Synthetic pilot",
+    "date": "2026-12-15",
+    "cases": 150,
+    "metric": "Correct notes",
+    "secondary": "False saves",
+    "description": "Maintain five standing user preferences across 16-turn conversations with updates, withdrawals, temporary overrides, past anecdotes and third-party remarks.",
+    "notes": "15 unseen synthetic English conversations (240 events, 5 fields checked at turns 8 and 16 = 150 checkpoints). False saves counts unwanted writes across 105 ignore statements. Supersession v1 and v2 ran zero-shot on local d3-mini Q4_K_M without a retrieval adapter; Writer 001 used two trained private adapters (writer + retriever). Stored-field accuracy only; excludes downstream reader sessions.",
+    "source": "Zils memory benchmark (writer-v2/fresh) \u00b7 December 2026",
+    "rows": [
+      {
+        "model": "d3-mini Q4",
+        "method": "Supersession v2 \u00b7 zero-shot",
+        "score": 0.9867,
+        "secondary": 0,
+        "runs": 1
+      },
+      {
+        "model": "Zils d3-mini",
+        "method": "Writer 001 + local guard",
+        "score": 0.96,
+        "secondary": 3,
+        "runs": 1
+      },
+      {
+        "model": "Zils d3-mini",
+        "method": "Writer 001 \u00b7 trained",
+        "score": 0.9067,
+        "secondary": 14,
+        "runs": 1
+      },
+      {
+        "model": "d3-mini Q4",
+        "method": "Supersession v1 \u00b7 zero-shot",
+        "score": 0.74,
+        "secondary": 26,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Supersession",
+    "name": "LongMemEval \u00b7 raw chat",
+    "scope": "Held-out test",
+    "date": "2026-12-15",
+    "cases": 68,
+    "metric": "Exact target",
+    "secondary": "False links",
+    "description": "Negative boundary test: feed raw multi-topic chat turns directly to record-to-record supersession without upstream atomic fact extraction.",
+    "notes": "All 68 of 78 LongMemEval knowledge-update items with 2 sessions and exactly 1 has_answer user turn in each session (excludes 10 items with 0 or 2 user has_answer turns). False links counts paired gold-removed absent-target cases. Turning on the conversational eligibility filter ignored 63 of 68 mixed fact-and-question turns. Demonstrates that Supersession requires atomic records rather than raw multi-topic chat paragraphs.",
+    "source": "LongMemEval (xiaowu0162/longmemeval-cleaned) \u00b7 Zils December 2026",
+    "rows": [
+      {
+        "model": "Word Dice",
+        "method": "Lexical \u00b7 <=14 false links",
+        "score": 0.1765,
+        "secondary": 14,
+        "runs": 1
+      },
+      {
+        "model": "d3-mini Q4",
+        "method": "Supersession v2 \u00b7 pure",
+        "score": 0.0882,
+        "secondary": 14,
+        "runs": 1
+      },
+      {
+        "model": "MiniLM",
+        "method": "Cosine \u00b7 <=14 false links",
+        "score": 0.0882,
+        "secondary": 14,
+        "runs": 1
+      }
+    ]
+  }
+]
