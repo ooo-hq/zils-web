@@ -119,3 +119,16 @@ test('Supersession shows WikiFactDiff, blind memory and raw-chat boundary with l
   await dataset.selectOption('LongMemEval · raw chat');
   await expect(page.locator('body')).toContainText('68 cases');
 });
+
+test('Supersession playground replays verified examples and switches SDK snippets', async ({ page }) => {
+  await page.goto('/benchmark');
+  await page.getByRole('link', { name: 'Playground', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Supersession playground' })).toBeVisible();
+  await expect(page.locator('body')).toContainText('Temporary override on r1');
+  await page.getByRole('button', { name: 'Duplicate withdrawal' }).click();
+  await expect(page.locator('body')).toContainText('Withdraws r1 and r3');
+  await page.getByRole('button', { name: 'Show JSON' }).click();
+  await expect(page.locator('pre').first()).toContainText('"keep_original": false');
+  await page.getByRole('button', { name: 'TypeScript', exact: true }).click();
+  await expect(page.locator('body')).toContainText("from '@zils/sdk'");
+});

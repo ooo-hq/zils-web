@@ -89,6 +89,7 @@ export function Results() {
           </button>
         ))}
         <div className={s.stressLink}>
+          <a href="/benchmark/supersession"><Replace size={17} /> Playground</a>
           <a href="/benchmark/comparison"><Columns2 size={17} /> Compare</a>
           <a href="/benchmark/stress"><Activity size={18} /> Stress test</a>
         </div>

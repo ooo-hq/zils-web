@@ -106,7 +106,7 @@ export default function Comparison() {
 
         <section id="supersession">
           <h2>Supersession <span>WikiFactDiff · {supersession.cases} real updates across {supersession.relations} relations</span></h2>
-          <p>Identify which prior atomic record a new fact replaces among five candidates (one paraphrased old fact, two different attributes of the same entity, and two different entities with the same relation), and reject all four distractors when the old fact is absent.</p>
+          <p>Identify which prior atomic record a new fact replaces among five candidates (one paraphrased old fact, two different attributes of the same entity, and two different entities with the same relation), and reject all four distractors when the old fact is absent. <a href="/benchmark/supersession">Try the interactive Supersession playground →</a></p>
           <Table title="Intact (100 cases) vs. absent-target stress test (100 cases)"
             columns={['Model and setup', 'Exact replace', 'Exact target', 'Absent false replace', 'Est. $ / 1,000 decisions']}
             rows={supersession.rows.map(r => [
