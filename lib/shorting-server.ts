@@ -1,3 +1,4 @@
+import { buildShortingState, WEEK } from './shorting-state';
 import {
   BIN_MIDPOINTS,
   SHORTING_QUESTIONS,
@@ -7,6 +8,7 @@ import {
   type LendingParams,
   type ReturnBinKey,
   type ShortingScore,
+  type ShortingFeatures,
 } from './shorting';
 
 export const DEFAULT_CUSTOM_MODEL_ID =
@@ -16,13 +18,6 @@ export const MAINNET_RPC_URL = 'https://entrypoint-finney.opentensor.ai';
 
 export function shortingRpcUrl(): string {
   return process.env.ZILS_SHORTING_RPC_URL?.trim() || MAINNET_RPC_URL;
-}
-
-export interface LiveStateRecord {
-  netuid: number;
-  name: string;
-  est_7d_carry_and_fee_pct: number;
-  state: Record<string, unknown>;
 }
 
 export class ShortingServiceError extends Error {
@@ -94,6 +89,10 @@ export function clientIpFromRequest(request: Request): string {
 }
 
 export interface LiveScoreResult {
+  name: string;
+  block_now: number;
+  features: ShortingFeatures;
+  market: LendingMarket;
   netuid: number;
   scored_at: string;
   cached: boolean;
@@ -108,7 +107,7 @@ async function callZilsModel(
   endpoint: string,
   apiKey: string,
   modelId: string,
-  rec: LiveStateRecord,
+  rec: Awaited<ReturnType<typeof buildShortingState>>,
   signal: AbortSignal,
   send: typeof fetch,
 ): Promise<ShortingScore> {
@@ -177,7 +176,7 @@ async function callZilsModel(
     return_band_choice: rb.choice,
     return_band_probs: normalizedProbs,
     exp_ret_7d_pct: Number(expRet.toFixed(2)),
-    exp_short_pnl_pct: Number((-expRet - rec.est_7d_carry_and_fee_pct).toFixed(2)),
+    exp_short_pnl_pct: Number((-expRet - rec.features.est_7d_carry_and_fee_pct).toFixed(2)),
     p_box_drop10: Number(pBoxDrop10.toFixed(4)),
     p_box_squeeze10: Number(pBoxSqueeze10.toFixed(4)),
     p_beats_carry: Number(Number(ans?.['subnet-short-beats-carry']?.noul ?? 0).toFixed(4)),
@@ -188,13 +187,12 @@ async function callZilsModel(
 
 export async function scoreLiveSubnet(
   netuid: number,
-  liveStates: Record<string, LiveStateRecord>,
+  allowed: ReadonlySet<number>,
   signal: AbortSignal,
   send: typeof fetch = fetch,
   bypassCache = false,
 ): Promise<LiveScoreResult> {
-  const rec = liveStates[String(netuid)];
-  if (!rec) {
+  if (!allowed.has(netuid)) {
     throw new ShortingServiceError(`Subnet SN${netuid} is not in the live mainnet snapshot.`, 404);
   }
 
@@ -209,6 +207,7 @@ export async function scoreLiveSubnet(
     throw new ShortingServiceError('Live Zils scoring is not configured on this deployment.', 503);
   }
 
+  const { rec, market } = await freshInputs(netuid, signal, send);
   const [custom, stock] = await Promise.all([
     callZilsModel(cfg.endpoint, cfg.apiKey, cfg.customModel, rec, signal, send),
     callZilsModel(cfg.endpoint, cfg.apiKey, cfg.stockModel, rec, signal, send),
@@ -216,6 +215,10 @@ export async function scoreLiveSubnet(
 
   const value: LiveScoreResult = {
     netuid,
+    name: rec.name,
+    block_now: rec.block_now,
+    features: rec.features,
+    market,
     scored_at: new Date().toISOString(),
     cached: false,
     custom,
@@ -253,6 +256,33 @@ async function chainRpc<T>(
   return body.result as T;
 }
 
+async function freshInputs(netuid: number, signal: AbortSignal, send: typeof fetch) {
+  const rpc = shortingRpcUrl();
+  const archive = process.env.ZILS_SHORTING_ARCHIVE_RPC_URL?.trim() || 'https://archive.chain.opentensor.ai';
+  try {
+    const head = await chainRpc<string>(rpc, 'chain_getFinalizedHead', [], signal, send);
+    if (!/^0x[0-9a-f]{64}$/i.test(head)) throw new Error('Missing finalized block');
+    const header = await chainRpc<{ number: string }>(rpc, 'chain_getHeader', [head], signal, send);
+    const block = Number(header.number);
+    if (!Number.isSafeInteger(block) || block <= WEEK) throw new Error('Invalid block number');
+    const [past, market] = await Promise.all([
+      chainRpc<string>(archive, 'chain_getBlockHash', [block - WEEK], signal, send),
+      fetchMainnetMarket(netuid, signal, send, head),
+    ]);
+    if (!/^0x[0-9a-f]{64}$/i.test(past) || past === head) throw new Error('Missing history');
+    if (!market.exists || market.is_dissolving) {
+      throw new ShortingServiceError(`SN${netuid} has no active lending market.`, 422);
+    }
+    const at = (url: string, hash: string) => (method: string, data = '0x') =>
+      chainRpc<string>(url, 'state_call', [method, data, hash], signal, send);
+    const rec = await buildShortingState(netuid, block, at(rpc, head), at(archive, past), market);
+    return { rec, market };
+  } catch (err) {
+    if (err instanceof ShortingServiceError && err.status === 422) throw err;
+    throw new ShortingServiceError(`Could not verify current and 7-day mainnet data for SN${netuid}. Try again later.`, 502);
+  }
+}
+
 export async function fetchMainnetParams(signal: AbortSignal, send: typeof fetch = fetch): Promise<LendingParams> {
   const rpcUrl = shortingRpcUrl();
   const t0 = performance.now();
@@ -274,6 +304,7 @@ export async function fetchMainnetMarket(
   netuid: number,
   signal: AbortSignal,
   send: typeof fetch = fetch,
+  blockHash?: string,
 ): Promise<LendingMarket> {
   if (!Number.isInteger(netuid) || netuid < 1 || netuid > 65535) {
     throw new ShortingServiceError('Invalid netuid.', 400);
@@ -282,7 +313,10 @@ export async function fetchMainnetMarket(
   const t0 = performance.now();
   const lo = (netuid & 0xff).toString(16).padStart(2, '0');
   const hi = ((netuid >> 8) & 0xff).toString(16).padStart(2, '0');
-  const hex = await chainRpc<string>(rpcUrl, 'state_call', ['LendingRuntimeApi_market', `0x${lo}${hi}`], signal, send);
+  const args = ['LendingRuntimeApi_market', `0x${lo}${hi}`];
+  if (blockHash) args.push(blockHash);
+  const hex = await chainRpc<string>(rpcUrl, 'state_call', args, signal, send);
+  if (!/^0x(?:00|01[0-9a-f]{188})$/i.test(hex)) throw new ShortingServiceError('Invalid lending market response.', 502);
   const latencyMs = Number((performance.now() - t0).toFixed(1));
   return decodeLendingMarket(netuid, hex, latencyMs);
 }

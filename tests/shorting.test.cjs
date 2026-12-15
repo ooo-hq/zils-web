@@ -24,7 +24,7 @@ const {
 } = require('../.private/test-build/shorting-server.js');
 
 const showcaseRaw = JSON.parse(readFileSync(join(__dirname, '../data/shorting-showcase.json'), 'utf8'));
-const liveStatesRaw = JSON.parse(readFileSync(join(__dirname, '../data/shorting-live-states.json'), 'utf8'));
+const allowed = new Set(showcaseRaw.live_subnets.map(r => r.netuid));
 const replayRaw = JSON.parse(readFileSync(join(__dirname, '../public/shorting/replay-444.json'), 'utf8'));
 
 test('shorting showcase dataset matches verified schema, 118 live subnets, and 7x squeeze stratification', () => {
@@ -136,6 +136,55 @@ test('SCALE decoders parse live Mainnet V506 pallet-lending payloads and RPC tar
   assert.equal(emptyMarket.exists, false);
 });
 
+// One pool and one UID at two distinct blocks, using mainnet SCALE field order.
+const head = '0x' + 'ab'.repeat(32);
+const previous = '0x' + 'cd'.repeat(32);
+function mainnetFixture({ method, params }) {
+  if (method === 'chain_getFinalizedHead') return head;
+  if (method === 'chain_getHeader') {
+    assert.deepEqual(params, [head]);
+    return { number: '0x989680' };
+  }
+  if (method === 'chain_getBlockHash') {
+    assert.deepEqual(params, [10_000_000 - 50_400]);
+    return previous;
+  }
+  assert.equal(method, 'state_call');
+  const [api, input, hash] = params;
+  assert.ok(hash === head || hash === previous);
+  const hex = b => b.toString('hex');
+  const owner = 'aa'.repeat(32);
+  const compactTao = amount => {
+    const buf = Buffer.alloc(8);
+    buf.writeBigUInt64LE(BigInt(amount) * 1_000_000_000n);
+    return '13' + hex(buf);
+  };
+  switch (api) {
+    case 'LendingRuntimeApi_market': {
+      assert.equal(hash, head);
+      assert.equal(input, '0x7f00');
+      const buf = Buffer.alloc(95);
+      buf[0] = 1;
+      buf.writeBigUInt64LE(3000_000_000_000n, 1);
+      buf.writeUInt32LE(3650, 69);
+      return '0x' + hex(buf);
+    }
+    case 'SubnetInfoRuntimeApi_get_subnet_to_prune': return '0x017f00';
+    case 'SubnetInfoRuntimeApi_get_all_dynamic_info':
+      return '0x0401fd01' + '00'.repeat(32) + owner + '00'.repeat(6)
+        + compactTao(1000) + compactTao(2000) + compactTao(hash === head ? 3000 : 2000)
+        + '00'.repeat(5) + compactTao(hash === head ? 1300 : 1000) + '0400' + '00'.repeat(16);
+    case 'StakeInfoRuntimeApi_get_stake_info_for_coldkeys':
+      assert.equal(input, '0x04' + owner);
+      return '0x04' + owner + '04' + '00'.repeat(64) + 'fd01' + compactTao(hash === head ? 400 : 500) + '00'.repeat(5);
+    case 'BetaBasketRuntimeApi_get_all_validator_baskets': return '0x00';
+    case 'SubnetInfoRuntimeApi_get_subnet_state':
+      assert.equal(input, '0x7f00');
+      return '0x01fd0104' + '00'.repeat(32) + '04' + owner + '04010401' + '0404'.repeat(12) + '00';
+    default: throw new Error('Unexpected RPC method');
+  }
+}
+
 test('shorting live server config never simulates when unconfigured and enforces rate limits', async () => {
   const before = { ...process.env };
   try {
@@ -144,7 +193,7 @@ test('shorting live server config never simulates when unconfigured and enforces
     }
     assert.equal(shortingLiveConfig().configured, false);
     await assert.rejects(
-      scoreLiveSubnet(127, liveStatesRaw, new AbortController().signal, fetch, true),
+      scoreLiveSubnet(127, allowed, new AbortController().signal, fetch, true),
       /not configured/,
     );
 
@@ -153,8 +202,14 @@ test('shorting live server config never simulates when unconfigured and enforces
     assert.equal(cfg.configured, true);
     assert.equal(cfg.endpoint, 'https://api.zils.ai/v1/systemone');
 
+    const requests = [];
     const mockFetch = async (_url, opts) => {
       const req = JSON.parse(opts.body);
+      if (req.method) {
+        assert.equal(opts.headers.Authorization, undefined);
+        return Response.json({ result: mainnetFixture(req) });
+      }
+      requests.push(req);
       return new Response(
         JSON.stringify({
           model: req.model,
@@ -177,8 +232,25 @@ test('shorting live server config never simulates when unconfigured and enforces
       );
     };
 
-    const res = await scoreLiveSubnet(127, liveStatesRaw, new AbortController().signal, mockFetch, true);
+    const res = await scoreLiveSubnet(127, allowed, new AbortController().signal, mockFetch, true);
     assert.equal(res.netuid, 127);
+    assert.equal(res.block_now, 10_000_000);
+    assert.equal(res.features.tao_in, 3000);
+    assert.equal(res.features.trailing_7d_return_pct, 50);
+    assert.equal(res.features.vol_to_pool_ratio, 0.1);
+    assert.equal(res.features.est_7d_carry_and_fee_pct, 0.8);
+    assert.equal(res.features.is_prune_target, true);
+    assert.equal(requests.length, 2);
+    assert.deepEqual(requests[0].state, requests[1].state);
+    assert.equal(requests[0].state.pool_and_price.tao_in, 3000);
+    assert.equal(requests[0].state.owner_behavior.owner_stake_7d_change_pct, -20);
+    assert.equal(requests[0].state.emission_splits.available, false);
+    const cached = await scoreLiveSubnet(127, allowed, AbortSignal.timeout(1000), mockFetch);
+    assert.equal(cached.cached, true);
+    const noHistory = async (url, opts) => JSON.parse(opts.body).method === 'chain_getBlockHash'
+      ? Response.json({ result: null }) : mockFetch(url, opts);
+    await assert.rejects(scoreLiveSubnet(127, allowed, AbortSignal.timeout(1000), noHistory, true), /7-day mainnet data/);
+    assert.equal(requests.length, 2, 'a forced refresh must never score stale data');
     assert.equal(res.cached, false);
     assert.equal(res.custom.p_squeeze10, 0.04);
     assert.equal(res.stock.p_drop10, 0.1);

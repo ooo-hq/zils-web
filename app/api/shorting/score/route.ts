@@ -1,14 +1,13 @@
-import liveStatesRaw from '../../../../data/shorting-live-states.json';
+import showcase from '../../../../data/shorting-showcase.json';
 import {
   ShortingServiceError,
   checkRateLimit,
   clientIpFromRequest,
   scoreLiveSubnet,
   shortingLiveConfig,
-  type LiveStateRecord,
 } from '../../../../lib/shorting-server';
 
-const LIVE_STATES = liveStatesRaw as Record<string, LiveStateRecord>;
+const ALLOWED = new Set(showcase.live_subnets.map(row => row.netuid));
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -50,7 +49,7 @@ export async function POST(request: Request) {
 
   try {
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(45_000)]);
-    const result = await scoreLiveSubnet(netuid, LIVE_STATES, signal, fetch, Boolean(body.force));
+    const result = await scoreLiveSubnet(netuid, ALLOWED, signal, fetch, Boolean(body.force));
     return Response.json(result, { headers });
   } catch (error) {
     const known = error instanceof ShortingServiceError;
