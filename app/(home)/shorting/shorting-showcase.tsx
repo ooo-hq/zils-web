@@ -12,21 +12,14 @@ import {
   type LendingParams,
   type LiveSubnetRow,
   type ReplayRow,
-  type ShortingScore,
   type ShowcaseData,
 } from '@/lib/shorting';
+import type { LiveScoreResult } from '@/lib/shorting-server';
 import s from './shorting.module.css';
 
 type Mode = 'live' | 'replay';
 type SortKey = 'squeeze_desc' | 'squeeze_asc' | 'drop_desc' | 'tao_desc';
 type DetailTab = 'simulator' | 'inputs';
-
-interface LiveOverride {
-  scored_at: string;
-  cached: boolean;
-  custom: ShortingScore;
-  stock: ShortingScore;
-}
 
 const fmtPct = (v: number, signed = false, digits = 1) =>
   `${signed && v > 0 ? '+' : ''}${v.toFixed(digits)}%`;
@@ -67,9 +60,9 @@ export function ShortingShowcase({
   const [selectedReplayId, setSelectedReplayId] = useState<string>('');
 
   // Live Zils API rescore overrides per netuid
-  const [liveOverrides, setLiveOverrides] = useState<Record<number, LiveOverride>>({});
+  const [liveOverrides, setLiveOverrides] = useState<Record<number, LiveScoreResult>>({});
   const [scoringNetuid, setScoringNetuid] = useState<number | null>(null);
-  const [scoreError, setScoreError] = useState<string | null>(null);
+  const [scoreError, setScoreError] = useState<{ netuid: number; message: string } | null>(null);
 
   // Mainnet simulator & live Bittensor mainnet RPC
   const [notionalTao, setNotionalTao] = useState<number>(50);
@@ -127,7 +120,7 @@ export function ShortingShowcase({
     return data.live_subnets.map((r) => {
       const ov = liveOverrides[r.netuid];
       if (!ov) return r;
-      return { ...r, scored_at: ov.scored_at, custom: ov.custom, stock: ov.stock };
+      return { ...ov, gamma: null };
     });
   }, [data.live_subnets, liveOverrides]);
 
@@ -187,7 +180,8 @@ export function ShortingShowcase({
 
   const activeItem = mode === 'live' ? activeLive : activeReplay;
   const activeNetuid = activeItem?.netuid ?? 127;
-  const mainnetMarket = mainnetMarketState?.netuid === activeNetuid ? mainnetMarketState.market : null;
+  const liveOverride = mode === 'live' ? liveOverrides[activeNetuid] : undefined;
+  const mainnetMarket = mainnetMarketState?.netuid === activeNetuid ? mainnetMarketState.market : liveOverride?.market;
   const mainnetMarketError = mainnetMarketState?.netuid === activeNetuid ? mainnetMarketState.error : null;
 
   async function handleLiveScore(netuid: number) {
@@ -200,11 +194,13 @@ export function ShortingShowcase({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ netuid, force: true }),
       });
-      const body = (await res.json()) as LiveOverride & { error?: string };
+      const body = (await res.json()) as LiveScoreResult & { error?: string };
       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+      if (body.netuid !== netuid || !body.block_now || !body.features) throw new Error('Missing mainnet inputs.');
+      setMainnetMarketState(prev => prev?.netuid === netuid ? null : prev);
       setLiveOverrides((prev) => ({ ...prev, [netuid]: body }));
     } catch (err: unknown) {
-      setScoreError(err instanceof Error ? err.message : 'Live Zils scoring failed.');
+      setScoreError({ netuid, message: err instanceof Error ? err.message : 'Live Zils scoring failed.' });
     } finally {
       setScoringNetuid(null);
     }
@@ -266,14 +262,13 @@ export function ShortingShowcase({
   -H "Content-Type: application/json" \\
   -d '{
     "model": "${data.meta.model_id}",
-    "state": { "subnet": { "netuid": ${activeNetuid}, "name": "${activeItem?.name ?? 'Zils'}" }, "...": "on-chain features" },
+    "state": { "subnet": { "netuid": ${activeNetuid}, "name": ${JSON.stringify(activeItem?.name ?? 'Zils').replaceAll("'", "\\u0027")} }, "...": "on-chain features" },
     "questions": {
       "subnet-short-squeeze10": { "type": "noul", "instructions": "Will this Bittensor subnet alpha token squeeze upward by 10% or more over the next 7 days?" },
       "subnet-short-drop10": { "type": "noul", "instructions": "Will this Bittensor subnet alpha token drop by 10% or more over the next 7 days?" }
     }
   }'`;
 
-  const liveOverride = mode === 'live' ? liveOverrides[activeNetuid] : undefined;
   const replayOutcome = mode === 'replay' && activeReplay ? activeReplay.outcome : null;
 
   return (
@@ -327,7 +322,7 @@ export function ShortingShowcase({
             <div className={s.quickBar}>
               {quickPicks.map((qp) => (
                 <button
-                  key={qp.netuid}
+                  key={qp.label}
                   type="button"
                   className={s.quickLink}
                   data-active={selectedLiveNetuid === qp.netuid}
@@ -439,7 +434,7 @@ export function ShortingShowcase({
                   </div>
                   <p className={s.subnetMeta}>
                     {mode === 'live'
-                      ? `Pool rank #${activeItem.features.pool_tao_rank} of ${activeItem.features.total_dynamic_subnets} · block ${activeItem.block_now.toLocaleString('en-US')}`
+                      ? `Pool rank #${activeItem.features.pool_tao_rank} of ${activeItem.features.total_dynamic_subnets} · ${liveOverride ? 'finalized' : 'snapshot'} block ${activeItem.block_now.toLocaleString('en-US')}`
                       : `Held-out window ${activeReplay?.window} · blocks ${activeReplay?.block_now.toLocaleString('en-US')}–${activeReplay?.block_next.toLocaleString('en-US')}`}
                     {whyTags.length > 0 && ` · ${whyTags.map((t) => t.text).join(' · ')}`}
                   </p>
@@ -449,7 +444,7 @@ export function ShortingShowcase({
                   <button
                     type="button"
                     className={s.actionBtn}
-                    disabled={scoringNetuid === activeItem.netuid}
+                    disabled={scoringNetuid !== null}
                     onClick={() => handleLiveScore(activeItem.netuid)}
                   >
                     {scoringNetuid === activeItem.netuid ? 'Scoring…' : 'Rescore live'}
@@ -458,11 +453,13 @@ export function ShortingShowcase({
               </div>
 
               {liveOverride && (
-                <p className={s.inlineNote}>
-                  Live Zils API ({liveOverride.cached ? 'cached' : 'fresh'}) — {liveOverride.custom.latency_ms ?? '—'} ms
+                <p role="status" className={s.inlineNote}>
+                  Scored {new Date(liveOverride.scored_at).toUTCString()} · {liveOverride.cached ? 'Cached result' : 'Mainnet inputs'} · TaoStats splits unavailable
                 </p>
               )}
-              {scoreError && <p className={`${s.inlineNote} ${s.errorText}`}>{scoreError}</p>}
+              {mode === 'live' && scoreError?.netuid === activeNetuid && (
+                <p role="alert" className={`${s.inlineNote} ${s.errorText}`}>{scoreError.message} Previous score still shown.</p>
+              )}
 
               <div className={s.metricsStrip}>
                 <div className={s.metric}>
@@ -876,8 +873,8 @@ export function ShortingShowcase({
 
         <p className={s.footnote}>
           Research showcase only, not financial advice. Pre-scored features come from archive block{' '}
-          {data.meta.live_snapshot_block.toLocaleString('en-US')}; live caps and market checks read directly from
-          Bittensor Mainnet V{liveSpecVersion}. Release 505/506 lifted the UID-0 burn emission penalty and introduced
+          {data.meta.live_snapshot_block.toLocaleString('en-US')}. Rescore live refreshes only the selected subnet
+          using finalized mainnet data and the prior week’s archive. Market checks read Bittensor Mainnet V{liveSpecVersion}. Release 505/506 lifted the UID-0 burn emission penalty and introduced
           Matured Root Stake, so post-upgrade regime shifts are not yet in the pre-505 training windows.
         </p>
       </section>
