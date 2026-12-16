@@ -14,10 +14,11 @@ import {
   type ReplayRow,
   type ShowcaseData,
 } from '@/lib/shorting';
+import type { Feed } from '@/lib/shorting-ledger';
 import type { LiveScoreResult } from '@/lib/shorting-server';
 import s from './shorting.module.css';
 
-type Mode = 'live' | 'replay';
+type Mode = 'live' | 'replay' | 'history';
 type SortKey = 'squeeze_desc' | 'squeeze_asc' | 'drop_desc' | 'tao_desc';
 type DetailTab = 'simulator' | 'inputs';
 
@@ -36,6 +37,58 @@ const TIER_LABEL = {
   danger: 'High squeeze risk',
 } as const;
 
+const archiveRoot = 'https://github.com/ooo-hq/zils-web/blob/shorting-data';
+
+function TrackRecord({ feed }: { feed: Feed | null | undefined }) {
+  if (!feed) return <p role="status">{feed === null ? 'Forecast history unavailable. Try again later.' : 'Loading forecasts…'}</p>;
+  const models = { challenger: 'Swing model', custom: 'Risk radar', stock: 'Stock Zils', turnover: 'Turnover' };
+  return (
+    <div>
+      <h2 className={s.h2}>Which subnets moved at least 10%?</h2>
+      <p className={s.sectionLede}>
+        Each daily forecast ranks pools with at least 1,000 TAO. We check the top 20 picks per method
+        after 50,400 blocks. A hit means the closing price moved at least 10% in either direction.
+        Missing or replaced subnets count as void. Daily windows overlap.
+      </p>
+      <div className={s.tableWrap}>
+        <table className={s.table}>
+          <thead>
+            <tr>
+              <th>Forecast (UTC)</th><th>Scored / skipped</th><th>Settlement block</th>
+              {Object.values(models).map(label => <th key={label}>{label}</th>)}
+              <th>Voids</th>
+            </tr>
+          </thead>
+          <tbody>
+            {feed.rounds.map(round => (
+              <tr key={round.date}>
+                <td>
+                  <a href={`${archiveRoot}/${round.date}.json`}>{round.date}</a>
+                  {round.date === '2026-12-12' && ' · Launch snapshot'}
+                </td>
+                <td>{round.count} / {round.skipped}</td>
+                <td>{round.scores
+                  ? <a href={`${archiveRoot}/${round.date}.settled.json`}>{round.target.toLocaleString('en-US')} · Settled</a>
+                  : `${round.target.toLocaleString('en-US')} · Pending`}</td>
+                {Object.keys(models).map(name => {
+                  const score = round.scores?.find(item => item.name === name);
+                  return <td key={name}>{score ? `${score.hits} / ${score.evaluated}` : '—'}</td>;
+                })}
+                <td>{round.scores ? round.voids : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className={s.footnote}>
+        Cells show hits / evaluated picks. Risk radar and stock rank by the sum of their drop and squeeze scores.
+        The swing model predicts a large move directly. Turnover ranks by weekly trading volume divided by pool depth.
+        The launch snapshot predates daily collection. Manual rescoring never changes recorded picks.
+      </p>
+    </div>
+  );
+}
+
 export function ShortingShowcase({
   data,
   liveApiConfigured,
@@ -43,6 +96,8 @@ export function ShortingShowcase({
   data: ShowcaseData;
   liveApiConfigured: boolean;
 }) {
+  const [feed, setFeed] = useState<Feed | null>();
+  const published = feed?.latest.rows ?? data.live_subnets;
   const [mode, setMode] = useState<Mode>('live');
   const [detailTab, setDetailTab] = useState<DetailTab>('simulator');
   const [showStock, setShowStock] = useState(false);
@@ -79,6 +134,9 @@ export function ShortingShowcase({
 
   useEffect(() => {
     const controller = new AbortController();
+    fetch('/api/shorting/history', { signal: controller.signal })
+      .then(async res => setFeed(res.ok ? await res.json() : null))
+      .catch(() => { if (!controller.signal.aborted) setFeed(null); });
     fetch('/api/shorting/mainnet', { signal: controller.signal })
       .then(async (res) => {
         const body = (await res.json()) as LendingParams & { error?: string };
@@ -117,12 +175,12 @@ export function ShortingShowcase({
   }
 
   const mergedLiveRows = useMemo<LiveSubnetRow[]>(() => {
-    return data.live_subnets.map((r) => {
+    return published.map((r) => {
       const ov = liveOverrides[r.netuid];
       if (!ov) return r;
       return { ...ov, gamma: null };
     });
-  }, [data.live_subnets, liveOverrides]);
+  }, [published, liveOverrides]);
 
   const quickPicks = useMemo(() => {
     const rows = mergedLiveRows;
@@ -269,6 +327,8 @@ export function ShortingShowcase({
     }
   }'`;
 
+  const swing = mode === 'live' && !liveOverride
+    ? feed?.latest.rows.find(row => row.netuid === activeNetuid)?.challenger : null;
   const replayOutcome = mode === 'replay' && activeReplay ? activeReplay.outcome : null;
 
   return (
@@ -287,9 +347,9 @@ export function ShortingShowcase({
 
         <h1 className={s.title}>Bittensor subnet shorting risk radar</h1>
         <p className={s.lede}>
-          7-day squeeze and tail-drop forecasts across {data.meta.n_live_subnets} mainnet subnets, from a{' '}
+          7-day squeeze and tail-drop forecasts across {published.length} mainnet subnets, from a{' '}
           <code>z3-mini</code> adapter trained free on Subnet 127 miners in {data.meta.train_minutes} minutes. Built as a
-          risk screen, not a direction oracle.
+          risk screen. {feed ? `Forecast date ${feed.latest.date} UTC.` : 'Showing the December 12, 2026 launch snapshot.'}
         </p>
       </header>
 
@@ -304,7 +364,7 @@ export function ShortingShowcase({
               className={s.modeTab}
               onClick={() => handleSelectMode('live')}
             >
-              Mainnet ({data.meta.n_live_subnets})
+              Mainnet ({published.length})
             </button>
             <button
               type="button"
@@ -315,6 +375,10 @@ export function ShortingShowcase({
               onClick={() => handleSelectMode('replay')}
             >
               Held-out backtest ({data.meta.n_replay_cases})
+            </button>
+            <button type="button" role="tab" className={s.modeTab} aria-selected={mode === 'history'}
+              data-active={mode === 'history'} onClick={() => handleSelectMode('history')}>
+              Track record
             </button>
           </div>
 
@@ -335,6 +399,7 @@ export function ShortingShowcase({
           )}
         </div>
 
+        {mode === 'history' ? <TrackRecord feed={feed} /> : (
         <div className={s.workbench}>
           <aside className={s.rail} aria-label="Subnet list">
             <div className={s.railControls}>
@@ -452,6 +517,12 @@ export function ShortingShowcase({
                 )}
               </div>
 
+              {swing && (
+                <p className={s.inlineNote}>
+                  Swing model · {(swing.probability * 100).toFixed(1)}% estimated chance of a 10% move either way
+                  {activeItem.features.tao_in < 1000 && ' · Below the 1,000 TAO evaluation threshold'}
+                </p>
+              )}
               {liveOverride && (
                 <p role="status" className={s.inlineNote}>
                   Scored {new Date(liveOverride.scored_at).toUTCString()} · {liveOverride.cached ? 'Cached result' : 'Mainnet inputs'} · TaoStats splits unavailable
@@ -720,6 +791,7 @@ export function ShortingShowcase({
             </div>
           )}
         </div>
+        )}
       </section>
 
       <SectionRow label="Held-out backtest" note="444 future subnet-weeks · windows 10–13" />
@@ -873,7 +945,7 @@ export function ShortingShowcase({
 
         <p className={s.footnote}>
           Research showcase only, not financial advice. Pre-scored features come from archive block{' '}
-          {data.meta.live_snapshot_block.toLocaleString('en-US')}. Rescore live refreshes only the selected subnet
+          {(feed?.latest.block ?? data.meta.live_snapshot_block).toLocaleString('en-US')}. Rescore live refreshes only the selected subnet
           using finalized mainnet data and the prior week’s archive. Market checks read Bittensor Mainnet V{liveSpecVersion}. Release 505/506 lifted the UID-0 burn emission penalty and introduced
           Matured Root Stake, so post-upgrade regime shifts are not yet in the pre-505 training windows.
         </p>

@@ -3,6 +3,7 @@ import showcase from '../../data/shorting-showcase.json';
 
 test('Rescore live refreshes the selected row and leaves its last verified result on failure', async ({ page }) => {
   const row = showcase.live_subnets.find(r => r.netuid === 127)!;
+  await page.route('**/api/shorting/history', route => route.fulfill({ status: 503, json: {} }));
   await page.route('**/api/shorting/mainnet', route => route.fulfill({ status: 503, json: { error: 'Offline' } }));
   let calls = 0;
   await page.route('**/api/shorting/score', route => {
@@ -28,4 +29,24 @@ test('Rescore live refreshes the selected row and leaves its last verified resul
   await expect(page.getByText(/finalized block 10,000,000/)).toBeVisible();
   await page.getByRole('tab', { name: /Held-out backtest/ }).click();
   await expect(page.getByText(/finalized block 10,000,000/)).toHaveCount(0);
+});
+
+test('Daily forecasts replace the snapshot and show pending and settled picks separately', async ({ page }) => {
+  const row = showcase.live_subnets.find(r => r.netuid === 127)!;
+  await page.route('**/api/shorting/mainnet', route => route.fulfill({ status: 503, json: {} }));
+  await page.route('**/api/shorting/history', route => route.fulfill({ json: {
+    latest: { date: '2026-12-16', block: 10000000, rows: [
+      { ...row, block_now: 10000000, challenger: { model: 'test-model', probability: 0.233 } },
+    ] },
+    rounds: [
+      { date: '2026-12-16', count: 1, skipped: 0, target: 10050400, scores: null, voids: 0 },
+      { date: '2026-12-12', count: 118, skipped: 0, target: 9745980, scores: [{ name: 'stock', hits: 5, evaluated: 19 }], voids: 1 },
+    ],
+  } }));
+  await page.goto('/shorting');
+  await expect(page.getByText(/Swing model · 23.3%/)).toBeVisible();
+  await page.getByRole('tab', { name: 'Track record' }).click();
+  await expect(page.getByText('10,050,400 · Pending')).toBeVisible();
+  await expect(page.getByText('5 / 19', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Settled/ })).toHaveAttribute('href', /2026-12-12\.settled\.json$/);
 });

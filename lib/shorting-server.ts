@@ -103,7 +103,7 @@ export interface LiveScoreResult {
 const SCORE_CACHE_TTL_MS = 30_000;
 const scoreCache = new Map<number, { expiresAt: number; value: LiveScoreResult }>();
 
-async function callZilsModel(
+export async function callZilsModel(
   endpoint: string,
   apiKey: string,
   modelId: string,
@@ -154,7 +154,11 @@ async function callZilsModel(
   const ans = raw.answers;
   const rb = ans?.['subnet-short-return-band'];
   const probs = rb?.probabilities;
-  if (!rb?.choice || !probs) {
+  const probabilities = [
+    ans?.['subnet-short-beats-carry']?.noul, ans?.['subnet-short-drop10']?.noul, ans?.['subnet-short-squeeze10']?.noul,
+    ...Object.keys(BIN_MIDPOINTS).map(key => probs?.[key]),
+  ];
+  if (!rb?.choice || !probs || probabilities.some(p => typeof p !== 'number' || !(p >= 0 && p <= 1))) {
     throw new ShortingServiceError('Incomplete Payoff-Box answer from Zils API.', 502);
   }
 
@@ -256,26 +260,50 @@ async function chainRpc<T>(
   return body.result as T;
 }
 
-async function freshInputs(netuid: number, signal: AbortSignal, send: typeof fetch) {
+export function archiveRpcUrl() {
+  return process.env.ZILS_SHORTING_ARCHIVE_RPC_URL?.trim() || 'https://archive.chain.opentensor.ai';
+}
+
+export async function finalizedBlock(signal: AbortSignal, send = fetch) {
   const rpc = shortingRpcUrl();
-  const archive = process.env.ZILS_SHORTING_ARCHIVE_RPC_URL?.trim() || 'https://archive.chain.opentensor.ai';
+  const head = await chainRpc<string>(rpc, 'chain_getFinalizedHead', [], signal, send);
+  if (!/^0x[0-9a-f]{64}$/i.test(head)) throw new Error('Missing finalized block');
+  const header = await chainRpc<{ number: string }>(rpc, 'chain_getHeader', [head], signal, send);
+  const block = Number(header.number);
+  if (!Number.isSafeInteger(block) || block <= WEEK) throw new Error('Invalid block number');
+  return { block, head };
+}
+
+export async function archiveHash(block: number, signal: AbortSignal, send = fetch) {
+  const hash = await chainRpc<string>(archiveRpcUrl(), 'chain_getBlockHash', [block], signal, send);
+  if (!/^0x[0-9a-f]{64}$/i.test(hash)) throw new Error('Missing history');
+  return hash;
+}
+
+// Share the common pool, basket and pruning reads across a batch pinned to one block.
+export function readAt(url: string, hash: string, signal: AbortSignal, send = fetch) {
+  const shared = new Map<string, Promise<string>>();
+  return (method: string, data = '0x') => {
+    const load = () => chainRpc<string>(url, 'state_call', [method, data, hash], signal, send);
+    if (data !== '0x') return load();
+    if (!shared.has(method)) shared.set(method, load().catch(e => { shared.delete(method); throw e; }));
+    return shared.get(method)!;
+  };
+}
+
+async function freshInputs(netuid: number, signal: AbortSignal, send: typeof fetch) {
   try {
-    const head = await chainRpc<string>(rpc, 'chain_getFinalizedHead', [], signal, send);
-    if (!/^0x[0-9a-f]{64}$/i.test(head)) throw new Error('Missing finalized block');
-    const header = await chainRpc<{ number: string }>(rpc, 'chain_getHeader', [head], signal, send);
-    const block = Number(header.number);
-    if (!Number.isSafeInteger(block) || block <= WEEK) throw new Error('Invalid block number');
+    const { head, block } = await finalizedBlock(signal, send);
     const [past, market] = await Promise.all([
-      chainRpc<string>(archive, 'chain_getBlockHash', [block - WEEK], signal, send),
+      archiveHash(block - WEEK, signal, send),
       fetchMainnetMarket(netuid, signal, send, head),
     ]);
-    if (!/^0x[0-9a-f]{64}$/i.test(past) || past === head) throw new Error('Missing history');
+    if (past === head) throw new Error('Missing history');
     if (!market.exists || market.is_dissolving) {
       throw new ShortingServiceError(`SN${netuid} has no active lending market.`, 422);
     }
-    const at = (url: string, hash: string) => (method: string, data = '0x') =>
-      chainRpc<string>(url, 'state_call', [method, data, hash], signal, send);
-    const rec = await buildShortingState(netuid, block, at(rpc, head), at(archive, past), market);
+    const rec = await buildShortingState(netuid, block,
+      readAt(shortingRpcUrl(), head, signal, send), readAt(archiveRpcUrl(), past, signal, send), market);
     return { rec, market };
   } catch (err) {
     if (err instanceof ShortingServiceError && err.status === 422) throw err;

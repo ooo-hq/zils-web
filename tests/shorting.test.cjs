@@ -274,3 +274,73 @@ test('next.config.mjs rewrites shorting.zils.ai root to /shorting in beforeFiles
   );
   assert.ok(hit, 'shorting.zils.ai host rewrite must be registered in beforeFiles');
 });
+
+test('settlement freezes picks, checks exact horizon and voids missing or recycled IDs', () => {
+  const { settle, forecastSchema } = require('../.private/test-build/shorting-ledger.js');
+  const rows = Array.from({ length: 22 }, (_, index) => ({
+    ...showcaseRaw.live_subnets[0], netuid: index + 1, block_now: 100000, registered: 42, entry: 100,
+    features: { ...showcaseRaw.live_subnets[0].features, tao_in: index === 21 ? 999 : 1000, vol_to_pool_ratio: 22 - index },
+    challenger: { model: 'test', probability: index / 22 },
+  }));
+  const f = forecastSchema.parse({ date: '2026-12-16', block: 100000, hash: head, rows, skipped: [] });
+  const closing = rows.slice(1).map(r => ({
+    id: r.netuid, registered: r.netuid === 2 ? 99 : 42,
+    spot: ({ 3: 110, 4: 90, 5: 109.999, 21: 88 })[r.netuid] ?? 100,
+  }));
+  assert.throws(() => settle(f, 150399, closing), /exact/);
+  assert.throws(() => settle(f, 150401, closing), /exact/);
+  const { scores, results } = settle(f, 150400, closing);
+  assert.deepEqual(results.slice(0, 5).map(r => r.outcome), [null, null, true, true, false]);
+  const decimal = { ...f, rows: [{ ...rows[2], entry: 0.01 }] };
+  assert.equal(settle(decimal, 150400, [{ id: 3, registered: 42, spot: 0.011 }]).results[0].outcome, true);
+  const turnover = scores.find(s => s.name === 'turnover');
+  assert.equal(turnover.hits, 2);
+  assert.equal(turnover.evaluated, 18);
+  assert.equal(turnover.picks.includes(21), false);
+  const swing = scores.find(s => s.name === 'challenger');
+  assert.equal(swing.hits, 3);
+  assert.equal(swing.evaluated, 19);
+  assert.equal(swing.picks.includes(22), false);
+  assert.throws(() => forecastSchema.parse({ ...f, rows: [rows[0], rows[0]] }));
+});
+
+test('the daily meter reserves failed calls, stops at $0.15 and refuses stale dates', async () => {
+  const { meter } = require('../scripts/shorting-daily.cjs');
+  let calls = 0;
+  const fail = async () => { calls++; throw new Error('network'); };
+  const budget = meter(new Date().toISOString().slice(0, 10), fail);
+  await assert.rejects(budget.send('', { body: 'X'.repeat(2500000 - 512) }), /network/);
+  await assert.rejects(budget.send('', { body: 'X' }), /budget/);
+  await assert.rejects(meter('2000-01-01', fail).send('', { body: 'X' }), /budget/);
+  assert.equal(calls, 1);
+  assert.equal(budget.usage().reserved, 2500000);
+});
+
+test('a future block leaves the day pending, then exact-block settlement is idempotent', async t => {
+  const { updateHistory } = require('../scripts/shorting-daily.cjs');
+  const { mkdtempSync, writeFileSync, existsSync, rmSync } = require('node:fs');
+  const dir = mkdtempSync(join(require('node:os').tmpdir(), 'shorting-test-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const record = { date: '2026-12-16', hash: head, block: 10_000_000, skipped: [], rows: [{
+    ...showcaseRaw.live_subnets[0], block_now: 10_000_000, netuid: 127, registered: 1, entry: 2,
+  }] };
+  const file = join(dir, record.date + '.json');
+  const result = join(dir, record.date + '.settled.json');
+  writeFileSync(file, JSON.stringify(record));
+  const mock = t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    const body = JSON.parse(opts.body);
+    if (body.method === 'chain_getBlockHash') {
+      assert.deepEqual(body.params, [10_050_400]);
+      return Response.json({ result: head });
+    }
+    return Response.json({ result: mainnetFixture(body) });
+  });
+  await updateHistory(dir, 10_050_399);
+  assert.equal(mock.mock.callCount(), 0);
+  assert.equal(existsSync(result), false);
+  await updateHistory(dir, 10_050_400);
+  await updateHistory(dir, 10_050_401);
+  assert.equal(JSON.parse(readFileSync(result)).results[0].return_pct, 50);
+  assert.equal(mock.mock.callCount(), 2);
+  assert.deepEqual(JSON.parse(readFileSync(file)), record);
+});
