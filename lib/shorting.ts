@@ -69,6 +69,16 @@ export const scoreSchema = z.object({
 
 export type ShortingScore = z.infer<typeof scoreSchema>;
 
+// Drop and squeeze are disjoint events, but independently estimated tails can sum above one.
+export function moveProbability(score: ShortingScore) {
+  return Math.min(1, Math.max(0, score.p_drop10 + score.p_squeeze10));
+}
+
+export function swingBlends(score: ShortingScore, challenger: number) {
+  const box = Math.min(1, Math.max(0, score.p_box_drop10 + score.p_box_squeeze10));
+  return { box, challenger, v3: (moveProbability(score) + challenger) / 2, v3Box: (box + challenger) / 2 };
+}
+
 export const featuresSchema = z.object({
   tao_in: z.number(),
   spot_price: z.number(),

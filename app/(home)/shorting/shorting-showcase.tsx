@@ -8,6 +8,7 @@ import {
   buildWhyTags,
   classifyRiskTier,
   simulateMainnetShort,
+  swingBlends,
   type LendingMarket,
   type LendingParams,
   type LiveSubnetRow,
@@ -41,7 +42,10 @@ const archiveRoot = 'https://github.com/ooo-hq/zils-web/blob/shorting-data';
 
 function TrackRecord({ feed }: { feed: Feed | null | undefined }) {
   if (!feed) return <p role="status">{feed === null ? 'Forecast history unavailable. Try again later.' : 'Loading forecasts…'}</p>;
-  const models = { challenger: 'Swing model', custom: 'Risk radar', stock: 'Stock Zils', turnover: 'Turnover' };
+  const models = {
+    v3: 'V3', v3Box: 'V3 Box', challenger: 'Swing V2', custom: 'Radar V1',
+    box: 'V1 Box', stock: 'Stock Zils', turnover: 'Turnover',
+  };
   return (
     <div>
       <h2 className={s.h2}>Which subnets moved at least 10%?</h2>
@@ -64,15 +68,24 @@ function TrackRecord({ feed }: { feed: Feed | null | undefined }) {
               <tr key={round.date}>
                 <td>
                   <a href={`${archiveRoot}/${round.date}.json`}>{round.date}</a>
+                  {round.hasPicks && <> · <a href={`${archiveRoot}/${round.date}.picks.json`}>Picks</a></>}
                   {round.date === '2026-12-12' && ' · Launch snapshot'}
                 </td>
-                <td>{round.count} / {round.skipped}</td>
+                <td>
+                  {round.count} / {round.skipped}
+                  {!!round.brierCount && <div>Brier n = {round.brierCount}</div>}
+                </td>
                 <td>{round.scores
                   ? <a href={`${archiveRoot}/${round.date}.settled.json`}>{round.target.toLocaleString('en-US')} · Settled</a>
                   : `${round.target.toLocaleString('en-US')} · Pending`}</td>
                 {Object.keys(models).map(name => {
                   const score = round.scores?.find(item => item.name === name);
-                  return <td key={name}>{score ? `${score.hits} / ${score.evaluated}` : '—'}</td>;
+                  return (
+                    <td key={name}>
+                      <div>{score ? `${score.hits} / ${score.evaluated}` : '—'}</div>
+                      {score?.brier != null && <div>Brier {score.brier.toFixed(4)}</div>}
+                    </td>
+                  );
                 })}
                 <td>{round.scores ? round.voids : '—'}</td>
               </tr>
@@ -81,8 +94,10 @@ function TrackRecord({ feed }: { feed: Feed | null | undefined }) {
         </table>
       </div>
       <p className={s.footnote}>
-        Cells show hits / evaluated picks. Risk radar and stock rank by the sum of their drop and squeeze scores.
-        The swing model predicts a large move directly. Turnover ranks by weekly trading volume divided by pool depth.
+        Cells show hits / evaluated picks. The two-class Brier score covers all eligible pools with known outcomes.
+        Lower is better. V3 averages Swing V2 with Radar V1’s combined drop and squeeze probability.
+        V3 Box uses the outer return bands from V1 instead. Both use equal weights.
+        Turnover ranks by weekly trading volume divided by pool depth.
         The launch snapshot predates daily collection. Manual rescoring never changes recorded picks.
       </p>
     </div>
@@ -329,6 +344,7 @@ export function ShortingShowcase({
 
   const swing = mode === 'live' && !liveOverride
     ? feed?.latest.rows.find(row => row.netuid === activeNetuid)?.challenger : null;
+  const blends = swing && activeLive ? swingBlends(activeLive.custom, swing.probability) : null;
   const replayOutcome = mode === 'replay' && activeReplay ? activeReplay.outcome : null;
 
   return (
@@ -517,9 +533,10 @@ export function ShortingShowcase({
                 )}
               </div>
 
-              {swing && (
+              {swing && blends && (
                 <p className={s.inlineNote}>
-                  Swing model · {(swing.probability * 100).toFixed(1)}% estimated chance of a 10% move either way
+                  Estimated chance of a move of at least 10% either way<br />
+                  Swing model · {fmtPct(swing.probability * 100)} · V3 · {fmtPct(blends.v3 * 100)} · V3 Box · {fmtPct(blends.v3Box * 100)}
                   {activeItem.features.tao_in < 1000 && ' · Below the 1,000 TAO evaluation threshold'}
                 </p>
               )}

@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { setTimeout: pause } = require('node:timers/promises');
 const { pools, buildShortingState, WEEK } = require('../.private/test-build/shorting-state');
-const { forecastSchema, settle, swingInputs, swingQuestion } = require('../.private/test-build/shorting-ledger');
+const { forecastSchema, forecastPicks, settle, swingInputs, swingQuestion } = require('../.private/test-build/shorting-ledger');
 const {
   finalizedBlock, archiveHash, readAt, shortingRpcUrl, archiveRpcUrl, fetchMainnetMarket,
   shortingLiveConfig, callZilsModel,
@@ -190,9 +190,15 @@ async function updateHistory(dir, height) {
     const f = forecastSchema.parse(read(path.join(dir, file)));
     latest ??= f;
     const target = f.block + WEEK;
+    const picksFile = path.join(dir, f.date + '.picks.json');
+    const hasPicks = fs.existsSync(picksFile);
+    if (!hasPicks && height < target && f.rows.every(r => r.challenger)) write(picksFile, forecastPicks(f));
     const resultFile = path.join(dir, f.date + '.settled.json');
     if (target <= height && !fs.existsSync(resultFile)) {
       try {
+        if (hasPicks && !require('node:util').isDeepStrictEqual(read(picksFile), forecastPicks(f))) {
+          throw new Error('Frozen picks differ from forecast');
+        }
         const { hash, all } = await historicalPools(target);
         write(resultFile, { ...settle(f, target, all), hash, settled_at: new Date().toISOString() });
       } catch {
@@ -203,6 +209,7 @@ async function updateHistory(dir, height) {
     const result = fs.existsSync(resultFile) ? read(resultFile) : null;
     rounds.push({
       date: f.date, block: f.block, target, count: f.rows.length, skipped: f.skipped.length,
+      hasPicks: fs.existsSync(picksFile), brierCount: result?.brierCount,
       scores: result?.scores ?? null, voids: result?.results.filter(r => r.outcome === null).length ?? 0,
     });
   }

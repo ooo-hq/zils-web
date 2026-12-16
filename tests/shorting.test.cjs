@@ -323,6 +323,7 @@ test('a future block leaves the day pending, then exact-block settlement is idem
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const record = { date: '2026-12-16', hash: head, block: 10_000_000, skipped: [], rows: [{
     ...showcaseRaw.live_subnets[0], block_now: 10_000_000, netuid: 127, registered: 1, entry: 2,
+    challenger: { model: 'test', probability: 0.5 },
   }] };
   const file = join(dir, record.date + '.json');
   const result = join(dir, record.date + '.settled.json');
@@ -338,9 +339,38 @@ test('a future block leaves the day pending, then exact-block settlement is idem
   await updateHistory(dir, 10_050_399);
   assert.equal(mock.mock.callCount(), 0);
   assert.equal(existsSync(result), false);
+  const picks = join(dir, record.date + '.picks.json');
+  const frozen = readFileSync(picks, 'utf8');
+  assert.ok(JSON.parse(frozen).selections.some(s => s.name === 'v3Box'));
   await updateHistory(dir, 10_050_400);
+  assert.equal(readFileSync(picks, 'utf8'), frozen);
+  const feed = require('../.private/test-build/shorting-ledger').feedSchema.parse(JSON.parse(readFileSync(join(dir, 'latest.json'))));
+  assert.ok(feed.rounds[0].scores.some(s => s.name === 'v3'));
   await updateHistory(dir, 10_050_401);
   assert.equal(JSON.parse(readFileSync(result)).results[0].return_pct, 50);
   assert.equal(mock.mock.callCount(), 2);
   assert.deepEqual(JSON.parse(readFileSync(file)), record);
+});
+
+test('V3 averages the two tails with Swing, V3 Box uses return bands, and both exclude voids from Brier', () => {
+  const { forecastPicks, settle } = require('../.private/test-build/shorting-ledger');
+  const base = showcaseRaw.live_subnets[0];
+  const rows = [2, 1, 3, 4].map(netuid => ({
+    ...base, netuid, registered: 1, entry: 10,
+    features: { ...base.features, tao_in: netuid === 4 ? 999 : 1000 },
+    custom: { ...base.custom, p_drop10: 0.125, p_squeeze10: 0.125, p_box_drop10: 0.375, p_box_squeeze10: 0.375 },
+    challenger: { model: 'test', probability: 0.75 },
+  }));
+  const f = { rows, block: 1 };
+  const { predictions, selections } = forecastPicks(f);
+  assert.equal(predictions[0].v3, 0.5);
+  assert.equal(predictions[0].v3Box, 0.75);
+  assert.deepEqual(selections.find(s => s.name === 'v3').picks, [1, 2, 3]);
+  const { scores, brierCount } = settle(f, 50401, [{ id: 1, registered: 1, spot: 11 }, { id: 2, registered: 1, spot: 10 }]);
+  assert.equal(brierCount, 2);
+  assert.equal(scores.find(s => s.name === 'v3').brier, 0.5);
+  assert.equal(scores.find(s => s.name === 'v3Box').brier, 0.625);
+  assert.equal(scores.find(s => s.name === 'turnover').brier, null);
+  delete rows[0].challenger;
+  assert.deepEqual(forecastPicks(f).selections.map(s => s.name), ['custom', 'stock', 'turnover']);
 });

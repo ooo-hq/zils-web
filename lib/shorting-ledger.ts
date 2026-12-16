@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { liveSubnetSchema, type ShortingFeatures } from './shorting';
+import { liveSubnetSchema, moveProbability, swingBlends, type ShortingFeatures } from './shorting';
 import { WEEK } from './shorting-state';
 
 export const swingQuestion = {
@@ -32,7 +32,27 @@ export const forecastSchema = z.object({
   && new Set(f.rows.map(row => row.netuid)).size === f.rows.length);
 
 export type Forecast = z.infer<typeof forecastSchema>;
-type Row = Forecast['rows'][number];
+const method = z.enum(['custom', 'stock', 'turnover', 'challenger', 'box', 'v3', 'v3Box']);
+type Method = z.infer<typeof method>;
+
+export function forecastPicks(f: Forecast) {
+  const paired = f.rows.every(r => r.challenger);
+  const predictions = f.rows.filter(r => r.features.tao_in >= 1000).map(r => ({
+    netuid: r.netuid,
+    custom: moveProbability(r.custom),
+    stock: moveProbability(r.stock),
+    turnover: r.features.vol_to_pool_ratio,
+    ...(paired ? swingBlends(r.custom, r.challenger!.probability) : {}),
+  }));
+  const names: Method[] = ['custom', 'stock', 'turnover'];
+  if (paired) names.push('challenger', 'box', 'v3', 'v3Box');
+  const selections = names.map(name => ({
+    name,
+    picks: [...predictions].sort((a, b) => b[name]! - a[name]! || a.netuid - b.netuid)
+      .slice(0, 20).map(r => r.netuid),
+  }));
+  return { date: f.date, block: f.block, hash: f.hash, predictions, selections };
+}
 
 export function settle(f: Forecast, block: number, closing: { id: number; registered: number; spot: number }[]) {
   if (block !== f.block + WEEK || !closing.length) throw new Error('Missing exact settlement block');
@@ -49,20 +69,16 @@ export function settle(f: Forecast, block: number, closing: { id: number; regist
     return { netuid: r.netuid, exit: pool.spot, return_pct: change * 100, outcome };
   });
   const outcomes = new Map(results.map(r => [r.netuid, r.outcome]));
-  const rankers: Record<string, (r: Row) => number> = {
-    custom: r => r.custom.p_drop10 + r.custom.p_squeeze10,
-    stock: r => r.stock.p_drop10 + r.stock.p_squeeze10,
-    turnover: r => r.features.vol_to_pool_ratio,
-  };
-  if (f.rows.every(r => r.challenger)) rankers.challenger = r => r.challenger!.probability;
-  // Freeze the selections before checking outcomes. Never replace a missing pick with a survivor.
-  const scores = Object.entries(rankers).map(([name, score]) => {
-    const picks = f.rows.filter(r => r.features.tao_in >= 1000)
-      .sort((a, b) => score(b) - score(a) || a.netuid - b.netuid).slice(0, 20).map(r => r.netuid);
+  const { predictions, selections } = forecastPicks(f);
+  const valid = predictions.filter(r => outcomes.get(r.netuid) != null);
+  const scores = selections.map(({ name, picks }) => {
+    // Never replace a missing pick with a survivor. Brier uses the full eligible pool.
     const known = picks.filter(id => outcomes.get(id) != null);
-    return { name, picks, evaluated: known.length, hits: known.filter(id => outcomes.get(id)).length };
+    const brier = name === 'turnover' || !valid.length ? null : valid.reduce((sum, row) =>
+      sum + 2 * (row[name]! - Number(outcomes.get(row.netuid))) ** 2, 0) / valid.length;
+    return { name, picks, evaluated: known.length, hits: known.filter(id => outcomes.get(id)).length, brier };
   });
-  return { date: f.date, block, results, scores };
+  return { date: f.date, block, results, scores, brierCount: valid.length };
 }
 
 export const feedSchema = z.object({
@@ -74,8 +90,11 @@ export const feedSchema = z.object({
     count: z.number().int().positive(),
     skipped: z.number().int().nonnegative(),
     voids: z.number().int().nonnegative(),
+    hasPicks: z.boolean().optional(),
+    brierCount: z.number().int().nonnegative().optional(),
     scores: z.array(z.object({
-      name: z.enum(['custom', 'stock', 'turnover', 'challenger']),
+      name: method,
+      brier: z.number().min(0).max(2).nullish(),
       evaluated: z.number().int().min(0).max(20),
       hits: z.number().int().min(0).max(20),
     }).refine(s => s.hits <= s.evaluated)).nullable(),

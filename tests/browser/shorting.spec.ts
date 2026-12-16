@@ -39,13 +39,17 @@ test('Daily forecasts replace the snapshot and show pending and settled picks se
       { ...row, block_now: 10000000, challenger: { model: 'test-model', probability: 0.233 } },
     ] },
     rounds: [
-      { date: '2026-12-16', count: 1, skipped: 0, target: 10050400, scores: null, voids: 0 },
-      { date: '2026-12-12', count: 118, skipped: 0, target: 9745980, scores: [{ name: 'stock', hits: 5, evaluated: 19 }], voids: 1 },
+      { date: '2026-12-16', count: 1, hasPicks: true, skipped: 0, target: 10050400, scores: null, voids: 0 },
+      { date: '2026-12-12', count: 118, skipped: 0, target: 9745980, scores: [{ name: 'stock', hits: 5, evaluated: 19, brier: 0.3333 }], voids: 1 },
     ],
   } }));
   await page.goto('/shorting');
-  await expect(page.getByText(/Swing model · 23.3%/)).toBeVisible();
+  await expect(page.getByText(/Swing model · 23.3%.*V3 · .*V3 Box · /)).toBeVisible();
   await page.getByRole('tab', { name: 'Track record' }).click();
+  await expect(page.getByRole('columnheader', { name: 'V3', exact: true })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'V3 Box' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Picks' })).toHaveAttribute('href', /2026-12-16\.picks\.json$/);
+  await expect(page.getByText('Brier 0.3333')).toBeVisible();
   await expect(page.getByText('10,050,400 · Pending')).toBeVisible();
   await expect(page.getByText('5 / 19', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: /Settled/ })).toHaveAttribute('href', /2026-12-12\.settled\.json$/);
