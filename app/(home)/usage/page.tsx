@@ -6,6 +6,7 @@ import { decisionApiUrl } from '@/lib/api-keys';
 import { serviceUrl } from '@/lib/training';
 import styles from '../billing/billing.module.css';
 
+export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Zils — usage',
   description: 'Your Zils API calls, training runs, and spend by model.',
