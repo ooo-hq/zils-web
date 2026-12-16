@@ -2,22 +2,26 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { SectionRow } from '@/components/site/section-row';
-import { SiteButton } from '@/components/site/site-button';
+import Link from 'next/link';
+import design from '@/components/redesign/redesign.module.css';
 import {
   RETURN_BINS,
   buildWhyTags,
   classifyRiskTier,
   simulateMainnetShort,
+  swingBlends,
   type LendingMarket,
   type LendingParams,
   type LiveSubnetRow,
   type ReplayRow,
   type ShowcaseData,
 } from '@/lib/shorting';
+import type { Feed } from '@/lib/shorting-ledger';
 import type { LiveScoreResult } from '@/lib/shorting-server';
+import { MarketBoard } from './market-board';
 import s from './shorting.module.css';
 
-type Mode = 'live' | 'replay';
+type Mode = 'markets' | 'live' | 'replay' | 'history';
 type SortKey = 'squeeze_desc' | 'squeeze_asc' | 'drop_desc' | 'tao_desc';
 type DetailTab = 'simulator' | 'inputs';
 
@@ -36,6 +40,72 @@ const TIER_LABEL = {
   danger: 'High squeeze risk',
 } as const;
 
+const archiveRoot = 'https://github.com/ooo-hq/zils-web/blob/shorting-data';
+
+function TrackRecord({ feed }: { feed: Feed | null | undefined }) {
+  if (!feed) return <p role="status">{feed === null ? 'Forecast history unavailable. Try again later.' : 'Loading forecasts…'}</p>;
+  const models = {
+    v3: 'V3', v3Box: 'V3 Box', challenger: 'Swing V2', custom: 'Radar V1',
+    box: 'V1 Box', stock: 'Stock Zils', turnover: 'Turnover',
+  };
+  return (
+    <div>
+      <h2 className={s.h2}>Which subnets moved at least 10%?</h2>
+      <p className={s.sectionLede}>
+        Each daily forecast ranks pools with at least 1,000 TAO. We check the top 20 picks per method
+        after 50,400 blocks. A hit means the closing price moved at least 10% in either direction.
+        Missing or replaced subnets count as void. Daily windows overlap.
+      </p>
+      <div className={`${design.dataTableWrap} ${s.tableWrap}`}>
+        <table className={`${design.dataTable} ${s.table}`}>
+          <thead>
+            <tr>
+              <th>Forecast (UTC)</th><th>Scored / skipped</th><th>Settlement block</th>
+              {Object.values(models).map(label => <th key={label}>{label}</th>)}
+              <th>Voids</th>
+            </tr>
+          </thead>
+          <tbody>
+            {feed.rounds.map(round => (
+              <tr key={round.date}>
+                <td>
+                  <a href={`${archiveRoot}/${round.date}.json`}>{round.date}</a>
+                  {round.hasPicks && <> · <a href={`${archiveRoot}/${round.date}.picks.json`}>Picks</a></>}
+                  {round.date === '2026-12-12' && ' · Launch snapshot'}
+                </td>
+                <td>
+                  {round.count} / {round.skipped}
+                  {!!round.brierCount && <div>Brier n = {round.brierCount}</div>}
+                </td>
+                <td>{round.scores
+                  ? <a href={`${archiveRoot}/${round.date}.settled.json`}>{round.target.toLocaleString('en-US')} · Settled</a>
+                  : `${round.target.toLocaleString('en-US')} · Pending`}</td>
+                {Object.keys(models).map(name => {
+                  const score = round.scores?.find(item => item.name === name);
+                  return (
+                    <td key={name}>
+                      <div>{score ? `${score.hits} / ${score.evaluated}` : '—'}</div>
+                      {score?.brier != null && <div>Brier {score.brier.toFixed(4)}</div>}
+                    </td>
+                  );
+                })}
+                <td>{round.scores ? round.voids : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className={s.footnote}>
+        Cells show hits / evaluated picks. The two-class Brier score covers all eligible pools with known outcomes.
+        Lower is better. V3 averages Swing V2 with Radar V1’s combined drop and squeeze probability.
+        V3 Box uses the outer return bands from V1 instead. Both use equal weights.
+        Turnover ranks by weekly trading volume divided by pool depth.
+        The launch snapshot predates daily collection. Manual rescoring never changes recorded picks.
+      </p>
+    </div>
+  );
+}
+
 export function ShortingShowcase({
   data,
   liveApiConfigured,
@@ -43,7 +113,9 @@ export function ShortingShowcase({
   data: ShowcaseData;
   liveApiConfigured: boolean;
 }) {
-  const [mode, setMode] = useState<Mode>('live');
+  const [feed, setFeed] = useState<Feed | null>();
+  const published = feed?.latest.rows ?? data.live_subnets;
+  const [mode, setMode] = useState<Mode>('markets');
   const [detailTab, setDetailTab] = useState<DetailTab>('simulator');
   const [showStock, setShowStock] = useState(false);
   const [query, setQuery] = useState('');
@@ -73,26 +145,41 @@ export function ShortingShowcase({
     market: LendingMarket | null;
     error: string | null;
   } | null>(null);
-  const [mainnetMarketLoading, setMainnetMarketLoading] = useState(false);
+  const [marketRefresh, setMarketRefresh] = useState(0);
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/shorting/mainnet', { signal: controller.signal })
-      .then(async (res) => {
-        const body = (await res.json()) as LendingParams & { error?: string };
-        if (!res.ok) throw new Error(body.error || 'Mainnet RPC unavailable');
-        setMainnetParams(body);
-      })
-      .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
-        setMainnetParamsError(err instanceof Error ? err.message : 'Mainnet RPC unavailable');
-      });
-    return () => controller.abort();
+    function update() {
+      fetch('/api/shorting/history', { signal: controller.signal })
+        .then(async res => {
+          if (!res.ok) throw Error();
+          const body = await res.json();
+          if (!controller.signal.aborted) setFeed(body);
+        })
+        .catch(() => { if (!controller.signal.aborted) setFeed(old => old ?? null); });
+      fetch('/api/shorting/mainnet', { signal: controller.signal })
+        .then(async (res) => {
+          const body = (await res.json()) as LendingParams & { error?: string };
+          if (!res.ok) throw new Error(body.error || 'Mainnet RPC unavailable');
+          if (controller.signal.aborted) return;
+          setMainnetParams(body);
+          setMainnetParamsError(null);
+        })
+        .catch((err: unknown) => {
+          if (controller.signal.aborted) return;
+          setMainnetParams(null);
+          setMainnetParamsError(err instanceof Error ? err.message : 'Mainnet RPC unavailable');
+        });
+    }
+    update();
+    const interval = window.setInterval(update, 300000);
+    return () => { controller.abort(); window.clearInterval(interval); };
   }, []);
 
   function handleSelectMode(nextMode: Mode) {
+    setMainnetMarketState(null);
     setMode(nextMode);
     setScoreError(null);
     if (nextMode !== 'replay' || replayRows !== null || replayLoading) return;
@@ -117,12 +204,12 @@ export function ShortingShowcase({
   }
 
   const mergedLiveRows = useMemo<LiveSubnetRow[]>(() => {
-    return data.live_subnets.map((r) => {
+    return published.map((r) => {
       const ov = liveOverrides[r.netuid];
-      if (!ov) return r;
+      if (!ov || ov.block_now < r.block_now) return r;
       return { ...ov, gamma: null };
     });
-  }, [data.live_subnets, liveOverrides]);
+  }, [published, liveOverrides]);
 
   const quickPicks = useMemo(() => {
     const rows = mergedLiveRows;
@@ -180,9 +267,13 @@ export function ShortingShowcase({
 
   const activeItem = mode === 'live' ? activeLive : activeReplay;
   const activeNetuid = activeItem?.netuid ?? 127;
-  const liveOverride = mode === 'live' ? liveOverrides[activeNetuid] : undefined;
-  const mainnetMarket = mainnetMarketState?.netuid === activeNetuid ? mainnetMarketState.market : liveOverride?.market;
-  const mainnetMarketError = mainnetMarketState?.netuid === activeNetuid ? mainnetMarketState.error : null;
+  const liveOverride = mode === 'live' && liveOverrides[activeNetuid]?.block_now === activeLive?.block_now ? liveOverrides[activeNetuid] : undefined;
+  const checkingMarket = mode === 'live' && detailTab === 'simulator';
+  const mainnetMarketLoading = checkingMarket && mainnetMarketState?.netuid !== activeNetuid;
+  const mainnetMarket = checkingMarket && mainnetMarketState?.netuid === activeNetuid ? mainnetMarketState.market : null;
+  const roomKnown = mainnetMarket?.exists && !mainnetMarket.is_dissolving && mainnetMarket.cap_room_tao != null;
+  const marketDisabled = checkingMarket && (mainnetParams?.is_shorting_enabled === false || mainnetMarket?.is_dissolving || mainnetMarket?.exists === false);
+  const mainnetMarketError = checkingMarket && mainnetMarketState?.netuid === activeNetuid ? mainnetMarketState.error : null;
 
   async function handleLiveScore(netuid: number) {
     if (!liveApiConfigured || scoringNetuid !== null) return;
@@ -197,7 +288,7 @@ export function ShortingShowcase({
       const body = (await res.json()) as LiveScoreResult & { error?: string };
       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
       if (body.netuid !== netuid || !body.block_now || !body.features) throw new Error('Missing mainnet inputs.');
-      setMainnetMarketState(prev => prev?.netuid === netuid ? null : prev);
+      if (body.market) setMainnetMarketState({ netuid, market: body.market, error: null });
       setLiveOverrides((prev) => ({ ...prev, [netuid]: body }));
     } catch (err: unknown) {
       setScoreError({ netuid, message: err instanceof Error ? err.message : 'Live Zils scoring failed.' });
@@ -206,24 +297,28 @@ export function ShortingShowcase({
     }
   }
 
-  async function handleCheckMainnetMarket(netuid: number) {
-    setMainnetMarketLoading(true);
-    setMainnetMarketState(null);
-    try {
-      const res = await fetch(`/api/shorting/mainnet?netuid=${netuid}`);
-      const body = (await res.json()) as LendingMarket & { error?: string };
-      if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
-      setMainnetMarketState({ netuid, market: body, error: null });
-    } catch (err: unknown) {
-      setMainnetMarketState({
-        netuid,
-        market: null,
-        error: err instanceof Error ? err.message : 'Could not reach mainnet RPC.',
-      });
-    } finally {
-      setMainnetMarketLoading(false);
+  useEffect(() => {
+    if (!checkingMarket) return;
+    const controller = new AbortController();
+    let timer: number;
+    async function check() {
+      try {
+        const res = await fetch(`/api/shorting/mainnet?netuid=${activeNetuid}`, {
+          signal: controller.signal, cache: 'no-store',
+        });
+        const body = (await res.json()) as LendingMarket & { error?: string };
+        if (!res.ok || body.netuid !== activeNetuid) throw new Error(body.error || 'Market check failed');
+        if (!controller.signal.aborted) setMainnetMarketState({ netuid: activeNetuid, market: body, error: null });
+      } catch (err) {
+        if (!controller.signal.aborted) setMainnetMarketState({
+          netuid: activeNetuid, market: null, error: err instanceof Error ? err.message : 'Mainnet unavailable.',
+        });
+      }
+      if (!controller.signal.aborted) timer = window.setTimeout(check, 60000);
     }
-  }
+    void check();
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [activeNetuid, checkingMarket, marketRefresh]);
 
   function handleCopy(key: string, text: string) {
     navigator.clipboard?.writeText(text).then(() => {
@@ -242,8 +337,7 @@ export function ShortingShowcase({
         minNotionalTao: mainnetParams?.min_notional_tao,
       })
     : null;
-  const liveSpecVersion = mainnetParams?.spec_version ?? 506;
-  const liveShortCapPct = mainnetParams?.max_short_share_pct ?? 1;
+  const liveSpecVersion = mainnetParams?.spec_version ?? '—';
   const liveDurationDays = mainnetParams?.max_short_duration_days ?? 7;
   const liveMinNotional = mainnetParams?.min_notional_tao ?? 10;
 
@@ -269,52 +363,62 @@ export function ShortingShowcase({
     }
   }'`;
 
+  const swing = mode === 'live' && !liveOverride
+    ? feed?.latest.rows.find(row => row.netuid === activeNetuid)?.challenger : null;
+  const blends = swing && activeLive ? swingBlends(activeLive.custom, swing.probability) : null;
   const replayOutcome = mode === 'replay' && activeReplay ? activeReplay.outcome : null;
 
   return (
     <>
-      <header className={s.hero}>
-        <div className={s.statusLine}>
-          <span className={`${s.dot} ${mainnetParams?.is_shorting_enabled ? s.dotLive : ''}`} aria-hidden="true" />
-          <span>
+      <header className={design.subHero}>
+        <div>
+          <h1>Bittensor shorting radar</h1>
+          <p className={design.subMeta}>
             {mainnetParams
-              ? `Mainnet V${mainnetParams.spec_version} shorting ${mainnetParams.is_shorting_enabled ? 'live' : 'off'} — ${mainnetParams.cover_multiple}× cover, ${mainnetParams.max_short_share_pct}% cap, ${mainnetParams.max_short_duration_days}d window`
-              : mainnetParamsError
-                ? `Mainnet V506 (${mainnetParamsError})`
-                : 'Checking Bittensor Mainnet RPC…'}
-          </span>
+              ? `Mainnet V${mainnetParams.spec_version} · Shorts ${mainnetParams.is_shorting_enabled ? 'enabled' : 'disabled'} · ${mainnetParams.cover_multiple}× cover · ${mainnetParams.max_short_share_pct}% cap`
+              : mainnetParamsError ? 'Mainnet settings unavailable' : 'Checking mainnet settings…'}
+          </p>
         </div>
-
-        <h1 className={s.title}>Bittensor subnet shorting risk radar</h1>
-        <p className={s.lede}>
-          7-day squeeze and tail-drop forecasts across {data.meta.n_live_subnets} mainnet subnets, from a{' '}
-          <code>z3-mini</code> adapter trained free on Subnet 127 miners in {data.meta.train_minutes} minutes. Built as a
-          risk screen, not a direction oracle.
-        </p>
+        <div>
+          <p className={design.subHeroLead}>
+            Compare open shorts and remaining capacity with weekly price forecasts for {published.length} subnets.
+          </p>
+          <p className={design.subMeta}>
+            {feed ? `Forecast date ${feed.latest.date} UTC` : 'Launch snapshot · 12 December 2026'}
+          </p>
+        </div>
       </header>
 
       <section className={s.scannerWrap} aria-label="Subnet shorting scanner">
         <div className={s.toolbar}>
           <div className={s.modeTabs} role="tablist" aria-label="Dataset view">
+            <button type="button" role="tab" className={`${design.anchorLink} ${s.modeTab}`} aria-selected={mode === 'markets'}
+              data-active={mode === 'markets'} onClick={() => handleSelectMode('markets')}>
+              Short activity
+            </button>
             <button
               type="button"
               role="tab"
               aria-selected={mode === 'live'}
               data-active={mode === 'live'}
-              className={s.modeTab}
+              className={`${design.anchorLink} ${s.modeTab}`}
               onClick={() => handleSelectMode('live')}
             >
-              Mainnet ({data.meta.n_live_subnets})
+              Mainnet ({published.length})
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={mode === 'replay'}
               data-active={mode === 'replay'}
-              className={s.modeTab}
+              className={`${design.anchorLink} ${s.modeTab}`}
               onClick={() => handleSelectMode('replay')}
             >
               Held-out backtest ({data.meta.n_replay_cases})
+            </button>
+            <button type="button" role="tab" className={`${design.anchorLink} ${s.modeTab}`} aria-selected={mode === 'history'}
+              data-active={mode === 'history'} onClick={() => handleSelectMode('history')}>
+              Track record
             </button>
           </div>
 
@@ -335,6 +439,14 @@ export function ShortingShowcase({
           )}
         </div>
 
+        {mode === 'markets' ? (
+          <MarketBoard forecast={feed?.latest} amount={notionalTao} onAmount={setNotionalTao} onOpen={id => {
+            setSelectedLiveNetuid(id);
+            setQuery('');
+            setDetailTab('simulator');
+            handleSelectMode('live');
+          }} />
+        ) : mode === 'history' ? <TrackRecord feed={feed} /> : (
         <div className={s.workbench}>
           <aside className={s.rail} aria-label="Subnet list">
             <div className={s.railControls}>
@@ -452,6 +564,13 @@ export function ShortingShowcase({
                 )}
               </div>
 
+              {swing && blends && (
+                <p className={s.inlineNote}>
+                  Estimated chance of a move of at least 10% either way<br />
+                  Swing model · {fmtPct(swing.probability * 100)} · V3 · {fmtPct(blends.v3 * 100)} · V3 Box · {fmtPct(blends.v3Box * 100)}
+                  {activeItem.features.tao_in < 1000 && ' · Below the 1,000 TAO evaluation threshold'}
+                </p>
+              )}
               {liveOverride && (
                 <p role="status" className={s.inlineNote}>
                   Scored {new Date(liveOverride.scored_at).toUTCString()} · {liveOverride.cached ? 'Cached result' : 'Mainnet inputs'} · TaoStats splits unavailable
@@ -571,20 +690,20 @@ export function ShortingShowcase({
                       aria-selected={detailTab === 'inputs'}
                       data-active={detailTab === 'inputs'}
                       className={s.subTab}
-                      onClick={() => setDetailTab('inputs')}
+                      onClick={() => { setMainnetMarketState(null); setDetailTab('inputs'); }}
                     >
                       On-chain inputs
                     </button>
                   </div>
 
-                  {detailTab === 'simulator' && (
+                  {mode === 'live' && detailTab === 'simulator' && (
                     <button
                       type="button"
                       className={s.actionBtn}
                       disabled={mainnetMarketLoading}
-                      onClick={() => handleCheckMainnetMarket(activeItem.netuid)}
+                      onClick={() => { setMainnetMarketState(null); setMarketRefresh(n => n + 1); }}
                     >
-                      {mainnetMarketLoading ? `Checking SN${activeItem.netuid}…` : `Check live SN${activeItem.netuid} market`}
+                      {mainnetMarketLoading ? `Checking SN${activeItem.netuid}…` : `Refresh SN${activeItem.netuid} market`}
                     </button>
                   )}
                 </div>
@@ -600,13 +719,13 @@ export function ShortingShowcase({
                         type="number"
                         min={liveMinNotional}
                         max={10000}
-                        step={10}
+                        step="any"
                         className={s.simInput}
                         value={notionalTao}
                         onChange={(e) => setNotionalTao(Number(e.target.value) || liveMinNotional)}
                       />
                       <span className={s.simHint}>
-                        {liveDurationDays}d max · {liveMinNotional} TAO min · no intraday liquidation
+                        {mainnetParams ? `${liveDurationDays}d max · ${liveMinNotional} TAO min` : 'Protocol settings unverified · illustrative only'}
                       </span>
                     </div>
 
@@ -620,8 +739,9 @@ export function ShortingShowcase({
                         <dd>-{fmtTao(sim.carry7dTao, 2)}</dd>
                       </div>
                       <div className={s.dlRow}>
-                        <dt>{mainnetMarket?.exists ? 'Live cap room' : `Pool cap (${liveShortCapPct}%)`}</dt>
-                        <dd>{fmtTao(sim.maxLaunchCapTao, 1)}</dd>
+                        <dt>Available short room</dt>
+                        <dd>{mode === 'replay' ? 'Historical example' : marketDisabled ? 'Unavailable'
+                          : mainnetMarketLoading ? 'Checking…' : roomKnown ? fmtTao(sim.maxLaunchCapTao, 4) : 'Unknown'}</dd>
                       </div>
                       <div className={s.dlRow}>
                         <dt>Expected 7d P&amp;L</dt>
@@ -639,17 +759,19 @@ export function ShortingShowcase({
                       </div>
                     </dl>
 
-                    {sim.exceedsLaunchCap && (
-                      <p className={s.capWarn}>
-                        Exceeds {mainnetMarket?.exists ? 'live Mainnet cap room' : `${liveShortCapPct}% pool cap`} (
-                        {fmtTao(sim.maxLaunchCapTao, 1)}).
+                    {marketDisabled && <p className={s.capWarn}>This market is closed to new shorts.</p>}
+                    {!marketDisabled && roomKnown && sim.exceedsLaunchCap && (
+                      <p className={s.capWarn} role="status">
+                        Exceeds available room of {fmtTao(sim.maxLaunchCapTao, 4)}. Simulation only.
                       </p>
                     )}
-
+                    {mode === 'live' && !marketDisabled && !roomKnown && !mainnetMarketLoading &&
+                      <p className={s.capWarn}>Capacity unverified. Simulation only.</p>}
+                    {sim.notionalTao !== notionalTao && <p className={s.capWarn}>Simulation uses {fmtTao(sim.notionalTao, 4)} within the allowed input range.</p>}
                     {mainnetMarket && (
                       <p className={s.marketNote}>
                         {mainnetMarket.exists
-                          ? `Live Mainnet SN${mainnetMarket.netuid} (${mainnetMarket.latency_ms} ms): pool ${fmtTao(mainnetMarket.pool_tao ?? 0, 1)}, cap room ${fmtTao(mainnetMarket.cap_room_tao ?? 0, 1)}, base APR ${mainnetMarket.base_rate_pct}%, open shorts ${fmtTao(mainnetMarket.short_proceeds_total_tao ?? 0, 1)}.`
+                          ? `Live Mainnet SN${mainnetMarket.netuid} (${mainnetMarket.latency_ms} ms): pool ${fmtTao(mainnetMarket.pool_tao ?? 0, 1)}, cap room ${fmtTao(mainnetMarket.cap_room_tao ?? 0, 4)}, base APR ${mainnetMarket.base_rate_pct}%, open shorts ${fmtTao(mainnetMarket.short_proceeds_total_tao ?? 0, 1)}.`
                           : `Live Mainnet SN${mainnetMarket.netuid} (${mainnetMarket.latency_ms} ms): no active lending market.`}
                       </p>
                     )}
@@ -720,6 +842,7 @@ export function ShortingShowcase({
             </div>
           )}
         </div>
+        )}
       </section>
 
       <SectionRow label="Held-out backtest" note="444 future subnet-weeks · windows 10–13" />
@@ -749,8 +872,8 @@ export function ShortingShowcase({
         </div>
 
         <div className={s.twoCol}>
-          <div className={s.tableWrap}>
-            <table className={s.table}>
+          <div className={`${design.dataTableWrap} ${s.tableWrap}`}>
+            <table className={`${design.dataTable} ${s.table}`}>
               <thead>
                 <tr>
                   <th>Risk bucket</th>
@@ -774,8 +897,8 @@ export function ShortingShowcase({
             </table>
           </div>
 
-          <div className={s.tableWrap}>
-            <table className={s.table}>
+          <div className={`${design.dataTableWrap} ${s.tableWrap}`}>
+            <table className={`${design.dataTable} ${s.table}`}>
               <thead>
                 <tr>
                   <th>Model (n=444)</th>
@@ -851,12 +974,12 @@ export function ShortingShowcase({
               </div>
             </dl>
             <div className={s.ctaRow}>
-              <SiteButton href="/train" variant="primary">
+              <Link href="/train" className={design.btnPrimary}>
                 Train your own adapter
-              </SiteButton>
-              <SiteButton href="/z3" variant="secondary">
+              </Link>
+              <Link href="/z3" className={design.btnSecondary}>
                 Explore z3 models
-              </SiteButton>
+              </Link>
             </div>
           </div>
 
@@ -873,7 +996,7 @@ export function ShortingShowcase({
 
         <p className={s.footnote}>
           Research showcase only, not financial advice. Pre-scored features come from archive block{' '}
-          {data.meta.live_snapshot_block.toLocaleString('en-US')}. Rescore live refreshes only the selected subnet
+          {(feed?.latest.block ?? data.meta.live_snapshot_block).toLocaleString('en-US')}. Rescore live refreshes only the selected subnet
           using finalized mainnet data and the prior week’s archive. Market checks read Bittensor Mainnet V{liveSpecVersion}. Release 505/506 lifted the UID-0 burn emission penalty and introduced
           Matured Root Stake, so post-upgrade regime shifts are not yet in the pre-505 training windows.
         </p>
