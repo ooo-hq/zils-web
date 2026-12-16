@@ -185,7 +185,7 @@ export default async function MinersPage({
             const weekHref = week ? weeklyLink(tier, week.id) : null;
 
             return (
-              <article key={tier} className={live.tierCard}>
+              <article key={tier} aria-label={tier} className={live.tierCard}>
                 <div className={live.tierTop}>
                   <div className={live.tierTitleWrap}>
                     <h3>{tier}</h3>

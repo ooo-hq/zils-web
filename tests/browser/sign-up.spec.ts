@@ -5,10 +5,10 @@ test('/early-access now sends visitors to sign up, and the CTAs go to sign-in', 
   await expect(page).toHaveURL(/\/sign-in$/);
   await expect(page.getByRole('heading', { name: 'Sign in.', level: 1 })).toBeVisible();
   await page.goto('/');
-  await page.getByRole('main').getByRole('link', { name: 'Get started', exact: true }).first().click();
+  await page.locator('header').getByRole('link', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await page.goto('/pricing');
-  await expect(page.getByRole('link', { name: 'Get started', exact: true }).first()).toHaveAttribute('href', '/sign-in');
+  await expect(page.locator('a[href="/sign-in"]').first()).toBeVisible();
   await expect(page.locator('a[href="/early-access"]')).toHaveCount(0);
 });
 

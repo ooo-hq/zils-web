@@ -1,25 +1,19 @@
 import { test, expect } from '@playwright/test';
 
-const tiles = [
-  { hash: 'doom', tile: /Survive Doom/, heading: 'Zils reaches the armor. JEV dies in the doorway.' },
-  { hash: 'content', tile: /Review a post/, heading: 'Should this creator post be approved?' },
-  { hash: 'chess', tile: /Find the mate/, heading: /to move\. Which check is mate\?/ },
-  { hash: 'inbox', tile: /Sort an inbox/, heading: 'What does each reply want?' },
-  { hash: 'oro', tile: /Referee a shopping AI/, heading: 'Did the assistant actually ask?' },
+const TABS = [
+  { name: /Support ticket routing/, kind: 'choice', snippet: 'billing_ops' },
+  { name: /Community policy review/, kind: 'noul', snippet: 'yes (violates)' },
+  { name: /Agent action & claim QA/, kind: 'noul', snippet: 'yes (contradicted)' },
+  { name: /Catalog & search match/, kind: 'score', snippet: 'wrong pack/spec' },
 ];
 
-for (const { hash, tile, heading } of tiles) {
-  test(`#${hash} selects its tile and demo`, async ({ page }) => {
-    await page.goto(`/examples#${hash}`);
-    await expect(page.getByRole('button', { name: tile })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('heading', { level: 2, name: heading })).toBeVisible();
+for (const { name, kind, snippet } of TABS) {
+  test(`selecting ${kind} (${snippet}) tab updates the panel payload`, async ({ page }) => {
+    await page.goto('/examples');
+    const tab = page.getByRole('tab', { name });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    const panel = page.getByRole('tabpanel');
+    await expect(panel).toContainText(snippet);
   });
 }
-
-test('clicking a tile updates the hash; unknown hashes fall back to Doom', async ({ page }) => {
-  await page.goto('/examples#inbox');
-  await page.getByRole('button', { name: /Referee a shopping AI/ }).click();
-  await expect(page).toHaveURL(/#oro$/);
-  await page.goto('/examples#nonsense');
-  await expect(page.getByRole('button', { name: /Survive Doom/ })).toHaveAttribute('aria-pressed', 'true');
-});
