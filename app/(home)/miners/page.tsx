@@ -1,179 +1,594 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { SiteFrame } from '@/components/site/site-frame';
-import { SectionRow } from '@/components/site/section-row';
-import { DetailsRow } from '@/components/site/details-row';
-import { InstallCommand } from '@/components/site/install-command';
-import { networkBodies, minerRows, minerPage, minerSort, nextRound, tierQueue, withoutOffTiers } from '@/lib/network-bodies';
-import { soupBoard, tierView } from '@/lib/soup-board';
-import { TIER_NAMES } from '@/lib/soup-tiers';
-import { Rehearsal } from './rehearsal';
+import { ArrowUpRight } from 'lucide-react';
+import { docsUrl } from '@/lib/shared';
+import {
+  networkBodies,
+  minerRows,
+  minerPage,
+  minerSort,
+  nextRound,
+  tierQueue,
+  withoutOffTiers,
+  reasonLabel,
+  sortHref,
+  type Standing,
+} from '@/lib/network-bodies';
+import { soupBoard, tierView, liveSummary } from '@/lib/soup-board';
+import { TIER_NAMES, TIERS, hfTree, weeklyLink } from '@/lib/soup-tiers';
 import { Refresh } from './refresh';
-import { TierSoup } from './tier';
-import { ChainTable } from './chain';
-import { NextRound } from './next-round';
-import { FoodIcon } from '../soup/food-icons';
-import s from './miners.module.css';
-import b from './board.module.css';
+import { RedesignShell } from '@/components/redesign/shell';
+import { MinerInstallBox } from '@/components/redesign/miner-install-box';
+import s from '@/components/redesign/redesign.module.css';
+import live from '@/components/redesign/miners-live.module.css';
 
 export const metadata: Metadata = {
-  title: 'Zils — miners',
-  description: 'What each z3 soup is made of tonight, who made each part, who serves it, and where every miner on chain stands.',
+  title: 'Zils — Miners',
+  description:
+    'What each z3 soup is made of tonight, who made each part, who serves it, and where every miner on chain stands.',
   alternates: { canonical: 'https://zils.ai/miners' },
 };
 
-const DOCS = 'https://docs.zils.ai';
+const STANDING_LABEL: Record<Standing, string> = {
+  crown: 'Crown',
+  seat: 'Paid seat',
+  unpaid: 'In the soup, unpaid',
+  out: 'Not in tonight’s soup',
+  pending: 'Committed after the deadline, graded in the next round',
+  waiting: 'Waiting for the first round',
+  unknown: '—',
+  none: 'No body committed',
+  checking: 'Being checked now',
+  checked: 'Checked, in tonight’s round',
+  queued: 'Waiting to be checked',
+  deferred: 'Over tonight’s limit, graded in the next round',
+  refused: 'Not admitted tonight',
+  in_line: 'In line',
+};
 
-type Compare = { label: string; left: { name: string; value: number; text: string }; right: { name: string; value: number; text: string }; lowerIsBetter?: boolean };
-type Entry = { date: string; title: string; outcome: string; tone: 'win' | 'tie' | 'loss' | 'decision' | 'next'; body: string; compare?: Compare };
+const shortKey = (k: string) => (k.length > 20 ? `${k.slice(0, 6)}…${k.slice(-4)}` : k);
+const signed = (v: number) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(1)}`;
 
-// Every number below is from the dated reports under output/ (16–17 October 2026). Update this list, not the copy around it.
-const TIMELINE: Entry[] = [
+const TIMELINE = [
   {
-    date: '15–16 Oct 2026', title: 'Round zero: can full-weight training beat adapters?', outcome: 'Not yet', tone: 'loss',
-    body: 'We retrained every weight of the old base, H2O Lightning 4B, on one rented B300. It worked, but at equal data it trailed the small adapters we already use. No new base qualified, and the weights were not kept.',
-    compare: { label: 'Test accuracy on ABCD, 4,096 training examples', left: { name: 'Full weights', value: .798, text: '79.8%' }, right: { name: 'Adapter (LoRA)', value: .844, text: '84.4%' } },
+    date: '15–16 Oct 2026',
+    outcome: 'Not yet',
+    win: false,
+    title: 'Round zero: full-weight training vs. adapters',
+    body: 'Retraining every weight of H2O Lightning 4B on a rented B300 trailed small LoRA adapters at equal data. No new base qualified.',
+    metric: 'ABCD test accuracy (4,096 examples)',
+    bars: [
+      { label: 'Full weights', pct: 79.8, text: '79.8%', best: false },
+      { label: 'Adapter (LoRA)', pct: 84.4, text: '84.4%', best: true },
+    ],
   },
   {
-    date: '16 Oct 2026', title: 'A new candidate on the sealed exam', outcome: 'Cleared the first draw', tone: 'win',
-    body: 'Stock d3-mini, an open 4.5B model on the same backbone, sat the sealed round-one exam: 1,166 test cases in six families, scored by the validators’ own code. It beat the incumbent and was marked eligible.',
-    compare: { label: 'Brier score, lower is better', left: { name: 'H2O (incumbent)', value: .1842, text: '0.184' }, right: { name: 'd3-mini', value: .1419, text: '0.142' }, lowerIsBetter: true },
+    date: '16 Oct 2026',
+    outcome: 'Cleared draw 1',
+    win: true,
+    title: 'd3-mini on the first sealed exam',
+    body: 'Stock d3-mini (4.5B) sat the sealed round-one exam (1,166 test cases across six families) and beat H2O on calibrated Brier loss.',
+    metric: 'Brier score (lower is better)',
+    bars: [
+      { label: 'H2O incumbent', pct: 100, text: '0.184', best: false },
+      { label: 'd3-mini', pct: 77, text: '0.142', best: true },
+    ],
   },
   {
-    date: '16 Oct 2026', title: 'Do adapters on the new base hold up?', outcome: 'Matched or better', tone: 'win',
-    body: 'Two training seeds on d3-mini matched the H2O adapter on text (83.4% and 83.6% against 83.0%). On product-inspection photos, a d3-mini adapter scored 169 of 200 against 168 for the image model it would replace.',
-    compare: { label: 'Text adapter, test accuracy on ABCD', left: { name: 'H2O adapter', value: .83, text: '83.0%' }, right: { name: 'd3-mini adapter', value: .836, text: '83.6%' } },
+    date: '17 Oct 2026',
+    outcome: 'Tie · no win',
+    win: false,
+    title: 'The confirmation draw (12 hours later)',
+    body: 'On a second disjoint sealed set, the two bases tied well short of the 0.01 improvement threshold. Adapter checks still passed.',
+    metric: 'Confirmation Brier (lower is better)',
+    bars: [
+      { label: 'H2O incumbent', pct: 100, text: '0.1794', best: false },
+      { label: 'd3-mini', pct: 99.7, text: '0.1790', best: true },
+    ],
   },
   {
-    date: '17 Oct 2026', title: 'The confirmation exam', outcome: 'A tie, so no winner', tone: 'tie',
-    body: 'The rules ask a winner to repeat its result on a second, fresh sealed exam at least 12 hours later. It did not: the two bases tied, well short of the 0.01 improvement the rules require. The adapter check passed (Brier 0.2515 against 0.2801).',
-    compare: { label: 'Brier score on the second exam, lower is better', left: { name: 'H2O (incumbent)', value: .1794, text: '0.1794' }, right: { name: 'd3-mini', value: .1790, text: '0.1790' }, lowerIsBetter: true },
+    date: '17 Oct 2026',
+    outcome: 'Adopted',
+    win: true,
+    title: 'd3-mini becomes the founding baseline by operator override',
+    body: 'Adopted explicitly for better adapter training, multimodal image/video support, and unified choice/noul/score primitives. Recorded as an override, not a rule win.',
+    metric: null,
+    bars: [],
   },
-  {
-    date: '17 Oct 2026', title: 'd3-mini becomes the base, by decision', outcome: 'Adopted', tone: 'decision',
-    body: 'We adopted d3-mini anyway, for what it adds: adapters that train better, up to four images and a video per call, and yes/no, choice and score answers. This is recorded as an override of the promotion rule, not a win under it. H2O and the separate image model stopped serving the same day.',
-  },
-  {
-    date: 'Next', title: 'Every tier becomes a soup', outcome: 'At the mainnet launch', tone: 'next',
-    body: 'The base tiers stop crowning one winner. Each night validators average up to five bodies per tier, starting from that tier’s open house models, and pay the soup’s seats. We also want the exam to cover images and video, since that is what the base is used for.',
-  },
-];
+] as const;
 
-function Bars({ compare }: { compare: Compare }) {
-  const max = Math.max(compare.left.value, compare.right.value);
-  const rows = [compare.left, compare.right];
-  const best = compare.lowerIsBetter ? Math.min(...rows.map(r => r.value)) : Math.max(...rows.map(r => r.value));
-  return <figure className={s.compare}>
-    <figcaption>{compare.label}</figcaption>
-    <dl>{rows.map(row => <div key={row.name} data-best={row.value === best || undefined}>
-      <dt>{row.name}</dt>
-      <dd className={s.value}>{row.text}</dd>
-      <dd aria-hidden="true" className={s.track}><span className={s.fill} style={{ width: `${(row.value / max) * 100}%` }} /></dd>
-    </div>)}</dl>
-  </figure>;
-}
-
-export default async function MinersPage({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
+export default async function MinersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
   const [soup, chain, query] = await Promise.all([soupBoard(), networkBodies(), searchParams]);
-  const views = new Map((soup?.tiers ?? []).map(t => [t.tier, tierView(t)]));
+  const views = new Map((soup?.tiers ?? []).map((t) => [t.tier, tierView(t)]));
   const rows = chain ? withoutOffTiers(minerRows(chain, soup)) : null;
   const sort = minerSort(query.sort, query.dir);
+  const page = rows ? minerPage(rows, query.page, sort) : null;
   const lines = rows ? nextRound(rows) : [];
-  const queues = new Map((soup?.tiers ?? []).map(t => [t.tier, rows ? tierQueue(t.pool, rows, undefined, t.rounds[0]?.round_id ?? null) : null]));
-  // Launch state: the chain view is live and no miner has committed a body, so every bowl is house models only.
-  const noMinerBodies = chain !== null && !chain.miners.some(m => m.body);
+  const queues = new Map(
+    (soup?.tiers ?? []).map((t) => [
+      t.tier,
+      rows ? tierQueue(t.pool, rows, undefined, t.rounds[0]?.round_id ?? null) : null,
+    ]),
+  );
+  const noMinerBodies = chain !== null && !chain.miners.some((m) => m.body);
+
   return (
-    <SiteFrame current="miners">
+    <RedesignShell current="miners">
       <Refresh />
-      <header className={b.hero}>
+      <section className={s.subHero}>
         <div>
           <h1>Miners make z3.</h1>
-          <p>Each night, validators average up to five model bodies into a soup for each z3 tier. The soup is the model that gets served. Here is what each soup holds tonight, who made each part, and where every miner stands.</p>
+          <p className={s.subMeta}>
+            Live nightly soups · Commitment queue · {chain ? `Subnet ${chain.netuid} · Block ${chain.block.toLocaleString('en-US')}` : 'Live chain board'}
+          </p>
         </div>
-        <section className={b.start} aria-label="Start mining">
-          <InstallCommand command="curl -fsSL https://zils.ai/install.sh | sh" label="Miner install command" />
-          <p>Then run <code>zils-miner setup</code>. <Link href="/soup">Bring a body to the soup</Link></p>
-        </section>
-      </header>
-
-      <SectionRow n="01" label="Tonight’s soup" note="今夜のスープ" />
-      <section aria-labelledby="tonight-heading" className={b.tiers}>
-        <h2 id="tonight-heading" className="sr-only">Tonight’s soup</h2>
-        {!soup && <p className={b.down}>Tonight’s rounds are unavailable right now. Each tier shows its pot of house models until the feed returns.</p>}
-        {noMinerBodies && <p className={b.down}>No soup for you yet. No miner has committed a body on subnet {chain.netuid}, so tonight’s soups are house models only, and house models are never paid. Every tier’s share burns until the first miner body earns a seat. <Link href="/soup">Bring a body to the soup</Link>.</p>}
-        {TIER_NAMES.map(tier => <TierSoup key={tier} tier={tier} view={views.get(tier) ?? null} feed={Boolean(soup)} queue={queues.get(tier) ?? undefined} live={soup?.tiers.find(t => t.tier === tier)?.live} />)}
-        <p className={b.fine}>Seats and the crown are decided on the items of the last three rounds together, because one night’s slice of the private exam is noisier than the greedy margin. The score is tonight’s slice alone, so small moves between rounds are partly noise. Each part’s number is what the soup loses without it, rounded to 0.5 point.</p>
+        <p className={s.subHeroLead}>
+          Each night validators average up to five model bodies into a soup for each z3 tier. Here is what each soup holds tonight, what is waiting for the next round, and where every miner on chain stands.
+        </p>
       </section>
 
-      {lines.length > 0 && <>
-        <SectionRow n="02" label="Next round" />
-        <section id="next-round" aria-label="Next round">
-          <NextRound lines={lines} />
-        </section>
-      </>}
+      <nav className={s.anchorBar} aria-label="Miner sections">
+        <a href="#tonight" className={s.anchorLink}>Tonight’s soup</a>
+        <a href="#next-round" className={s.anchorLink}>Next round ({lines.reduce((acc, p) => acc + p.rows.length, 0)})</a>
+        <a href="#miners" className={s.anchorLink}>Miners on chain ({rows?.length ?? 0})</a>
+        <a href="#payouts" className={s.anchorLink}>How miners earn</a>
+        <a href="#history" className={s.anchorLink}>Base election record</a>
+      </nav>
 
-      <SectionRow n={lines.length ? '03' : '02'} label="Miners on chain" note={chain ? `Subnet ${chain.netuid}` : undefined} />
-      <section id="miners" aria-label="Miners on chain" className={b.plate}>
-        {chain && rows ? <ChainTable chain={chain} page={minerPage(rows, query.page, sort)} sort={sort} /> : <p className={b.down}>The chain view is unavailable right now.</p>}
-      </section>
-
-      <SectionRow n={lines.length ? '04' : '03'} label="How miners earn" note="お品書き" />
-      <section aria-labelledby="earn-heading" className={b.earn}>
-        <div className={b.earnHead}>
-          <h2 id="earn-heading">How miners earn</h2>
-          <p>Lite and mini get 25% of emissions each, flash and z3 15% each. In lite and mini a seat is 4% and a crown 5%; in flash and z3, 2.4% and 3%. Every tier pays five seats and a crown: 24 paid spots in all. Whatever nobody earns burns, including the whole share of a tier that has not opened.</p>
-        </div>
-        <ol className={s.roundSteps} aria-label="A round">
-          <li><FoodIcon name="bowl" className={s.stepIcon} /><b>In the pot</b>The tier’s house models, the current members and the best new bodies, at most 20.</li>
-          <li><FoodIcon name="ladle" className={s.stepIcon} /><b>Greedy</b>Start from the best single body. Add the next only if the soup scores 0.5 higher. Stop at five.</li>
-          <li><FoodIcon name="ticket" className={s.stepIcon} /><b>Pay</b>A seat for each miner body that lifts the soup by 0.5 or more; scouts re-uploading public models earn a quarter. The crown goes to a body that beats every house model and the soup alone by 1.2.</li>
-          <li><FoodIcon name="flame" className={s.stepIcon} /><b>Burn</b>Anything unearned burns. House models are never paid.</li>
-        </ol>
-        <p className={b.later}>Customer models pay from the other 20% of emissions: a miner who trains a customer’s open-tier model earns from what the customer pays to use it through the API, up to half of that spend. Until customers pay for that use, this share burns too. Feature tracks do not pay yet. The <Link href="/miners/tracks/box">box track</Link> runs as a synthetic-only pilot.</p>
-        <div className={b.guide}>
-          <p>The installer adds the <code>zils-miner</code> and <code>btcli</code> commands. <code>zils-miner setup</code> asks for your wallet and Hugging Face repo, then <code>zils-miner doctor</code> checks each step and prints the next command: register, train a body, then commit it with <code>zils-miner commit-body</code>. On every tier, train from the week’s soup: <code>zils-miner weekly-base --pool d3-mini</code> (or <code>d3-lite</code>, <code>d3-flash</code>, <code>d3</code>) downloads it and checks its hash. Training needs Linux x86_64 with an NVIDIA GPU. Rerun the installer to update.</p>
-          <p><a href="https://docs.zils.ai/operations/soup">Soup guide</a>: what a body must be, how to commit it and how seats are paid. <a href="https://docs.zils.ai/operations/miner-tuning">Tune your miner</a>: prepare training data, change the recipe, and compare your body with the base before committing.</p>
+      <section aria-label="Start mining" style={{ paddingBottom: 44 }}>
+        <div className={s.calcBox}>
+          <div className={s.calcHead}>
+            <div>
+              <h3>Start mining on z3</h3>
+              <p>Install the miner CLI, run setup, and commit a model body to any active z3 pool.</p>
+            </div>
+            <Link href="/soup" className={s.textLink}>
+              Bring a body to the soup <ArrowUpRight size={15} aria-hidden="true" />
+            </Link>
+          </div>
+          <MinerInstallBox />
         </div>
       </section>
 
-      <DetailsRow summary="What we have tried">
-        <div className={s.tried}>
-          <section aria-labelledby="how-heading">
-            <h3 id="how-heading" className={s.subTitle}>How a new base wins</h3>
-            <ol className={s.how}>
-              <li><strong>Commit.</strong> A miner uploads a fine-tuned body to Hugging Face, then commits it on chain with <code>zils-miner commit-body</code>.</li>
-              <li><strong>Cook.</strong> Each night validators build the tier’s soup on a sealed exam the miner never sees, and pay its seats.</li>
-              <li><strong>Release.</strong> Every 14 to 28 days the soup must beat the current base on two fresh sealed draws, hold its lead 12 hours later, and keep customer-style adapters at least as good.</li>
-            </ol>
-            <p>There is no single winner: the soup becomes the next version. See <Link href="/soup">the soup</Link>.</p>
-            <p>The full rules are on the <Link href="/model#base-tier">research page</Link> and in the <a href={DOCS}>miner guide</a>.</p>
-          </section>
+      <section id="tonight" className={s.sectionMajor} aria-labelledby="tonight-heading">
+        <div className={s.sectionIntro}>
+          <h2 id="tonight-heading">Tonight’s soup.</h2>
+          <p>
+            Every tier’s active soup is an equal-weight average of up to five bodies. Cobalt parts are miner bodies; cool stone parts are open house models (never paid).
+          </p>
+        </div>
 
-          <section aria-labelledby="timeline-heading">
-            <h3 id="timeline-heading" className={s.subTitle}>What we have tried</h3>
-            <ol className={s.timeline}>
-              {TIMELINE.map(entry => <li key={entry.title} data-tone={entry.tone}>
-                <p className={s.date}>{entry.date}</p>
-                <div className={s.entry}>
-                  <div className={s.entryHead}><h4>{entry.title}</h4><span className={s.outcome}>{entry.outcome}</span></div>
-                  <p>{entry.body}</p>
-                  {entry.compare && <Bars compare={entry.compare} />}
+        {!soup && (
+          <p className={live.noticeBanner}>
+            Tonight’s rounds are unavailable right now. Each tier shows its pot of house models until the feed returns.
+          </p>
+        )}
+        {noMinerBodies && chain && (
+          <p className={live.noticeBanner}>
+            No miner has committed a body on subnet {chain.netuid}, so tonight’s soups are house models only, and house models are never paid. Every tier’s share burns until the first miner body earns a seat.{' '}
+            <Link href="/soup">Bring a body to the soup</Link>.
+          </p>
+        )}
+
+        <div className={live.tiersGrid}>
+          {TIER_NAMES.map((tier) => {
+            const view = views.get(tier) ?? null;
+            const queue = queues.get(tier) ?? null;
+            const liveRound = soup?.tiers.find((t) => t.tier === tier)?.live;
+            const liveSum = liveRound ? liveSummary(liveRound) : null;
+            const house = TIERS[tier].house;
+            const week = view?.week ?? null;
+            const weekHref = week ? weeklyLink(tier, week.id) : null;
+
+            return (
+              <article key={tier} className={live.tierCard}>
+                <div className={live.tierTop}>
+                  <div className={live.tierTitleWrap}>
+                    <h3>{tier}</h3>
+                    <span className={live.tierPool}>pool: {TIERS[tier].pool}</span>
+                  </div>
+                  <div className={live.tierScore}>
+                    {view ? (
+                      <>
+                        {view.tonight !== null && (
+                          <span>
+                            Score: <strong>{view.tonight.score.toFixed(1)}</strong>
+                          </span>
+                        )}
+                        <span>{view.seats.length} equal parts</span>
+                        {queue && <span>{queue.waiting} waiting</span>}
+                      </>
+                    ) : (
+                      <span>{house.length} house models in pot</span>
+                    )}
+                  </div>
                 </div>
-              </li>)}
-            </ol>
-            <p className={s.note}>One rented card per run, teacher-authored exams rather than customer data, and one reference job in the adapter check where the rules ask for three or four. Results are recorded as measured, with their dates.</p>
-          </section>
+
+                {view ? (
+                  <>
+                    <div
+                      className={live.recipeBar}
+                      role="img"
+                      aria-label={`${tier} soup tonight, ${view.seats.length} equal parts`}
+                    >
+                      {view.seats.map((seat) => (
+                        <span
+                          key={seat.body}
+                          className={
+                            seat.kind === 'house'
+                              ? live.partHouse
+                              : seat.crowned
+                                ? live.partCrown
+                                : live.partMiner
+                          }
+                          title={`${seat.name} (${signed(seat.contribution)})`}
+                        />
+                      ))}
+                    </div>
+
+                    <ol className={live.partsList} aria-label="Parts">
+                      {view.seats.map((seat) => {
+                        const isHouse = seat.kind === 'house';
+                        return (
+                          <li
+                            key={seat.body}
+                            className={isHouse ? live.partItem : `${live.partItem} ${live.partItemMiner}`}
+                          >
+                            <div className={live.partTop}>
+                              {seat.repo ? (
+                                <a className={live.partName} href={`https://huggingface.co/${seat.repo}`}>
+                                  {seat.name}
+                                </a>
+                              ) : (
+                                <span className={live.partName}>{seat.name}</span>
+                              )}
+                              <span className={live.partDelta}>{signed(seat.contribution)}</span>
+                            </div>
+                            <span className={live.partMeta}>by {shortKey(seat.maker)}</span>
+                            <span className={live.partMeta}>
+                              {isHouse
+                                ? 'House · never paid'
+                                : seat.crowned
+                                  ? 'Paid seat · Crown'
+                                  : seat.paid
+                                    ? seat.kind === 'scout'
+                                      ? 'Scout seat · 0.25×'
+                                      : 'Paid seat · 1×'
+                                    : 'In soup · unpaid'}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ol>
+
+                    {week && (
+                      <p className={live.tierFoot}>
+                        <strong>
+                          {weekHref ? <a href={weekHref}>Weekly soup {week.id}</a> : `Weekly soup ${week.id}`}
+                        </strong>
+                        : {week.seats.map((st) => `${st.name} (${signed(st.contribution)})`).join('; ')}.{' '}
+                        Train from it: <code>zils-miner weekly-base --pool {TIERS[tier].pool}</code>
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className={live.recipeBar} aria-hidden="true">
+                      {house.map((h) => (
+                        <span key={h.name} className={live.partHouse} />
+                      ))}
+                    </div>
+                    <ol className={live.partsList} aria-label="In the pot">
+                      {house.map((h) => (
+                        <li key={h.name} className={live.partItem}>
+                          <a className={live.partName} href={hfTree(h.repo, h.revision)}>
+                            {h.name}
+                          </a>
+                          <span className={live.partMeta}>by {h.repo.split('/')[0]} · House model</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </>
+                )}
+
+                {liveSum && (
+                  <p className={live.tierFoot}>
+                    <strong>Round in progress:</strong> {liveSum.checked} of {liveSum.total} claims checked ({liveSum.stage}).
+                  </p>
+                )}
+              </article>
+            );
+          })}
         </div>
-      </DetailsRow>
 
-      <DetailsRow summary="Testnet rehearsal · 25 Sept 2026"><Rehearsal /></DetailsRow>
+        <p className={s.subMeta} style={{ marginTop: 16 }}>
+          Seats and the crown are decided on the items of the last three rounds together. Each part’s number is what the soup loses without it, rounded to 0.5 point.
+        </p>
+      </section>
 
-      <div className={s.more}>
-        <a href={DOCS}>Miner guide</a>
-        <Link href="/soup">The soup</Link>
-        <Link href="/model#base-tier">Base tier rules</Link>
-        <a href="/model/testnet-round-001.json">Public chain view</a>
-      </div>
-    </SiteFrame>
+      <section id="next-round" className={s.sectionMajor} aria-label="Next round">
+        <div className={s.sectionIntro}>
+          <h2>Next round queue.</h2>
+          <p>
+            Ungraded bodies waiting in commitment order (earliest block first) up to each pool’s per-round intake limit. Freeze deadlines: mini 00:00, lite 06:00, flash 12:00, z3 18:00 UTC.
+          </p>
+        </div>
+
+        {lines.length === 0 ? (
+          <p className={live.noticeBanner}>
+            {chain
+              ? 'No ungraded bodies are currently waiting in line for the next round.'
+              : 'Live queue data is unavailable right now.'}
+          </p>
+        ) : (
+          lines.map((pool) => (
+            <div key={pool.tier} id={`next-${pool.tier}`} className={live.nextPool}>
+              <div className={live.nextHead}>
+                <h3>{pool.tier}</h3>
+                <span className={live.nextCount}>
+                  <strong>{pool.rows.length}</strong> in line · next round checks up to {pool.limit}
+                </span>
+              </div>
+              <div className={live.cutStrip} aria-hidden="true">
+                {pool.rows.map((r, i) => (
+                  <span key={r.uid} className={i < pool.cut ? live.cutCellIn : live.cutCellOut} />
+                ))}
+              </div>
+              <div className={s.dataTableWrap} style={{ border: 0 }}>
+                <table className={s.dataTable} aria-label={`${pool.tier}: the next round`}>
+                  <thead>
+                    <tr>
+                      <th>Place</th>
+                      <th>UID</th>
+                      <th>Body</th>
+                      <th>Committed</th>
+                      <th>Reason</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pool.rows.slice(0, pool.cut).map((r) => (
+                      <tr key={r.uid}>
+                        <td><strong>#{r.line!.position}</strong></td>
+                        <td><code>{r.uid}</code></td>
+                        <td>
+                          <a href={hfTree(r.body!.repo, r.body!.revision)} className={live.partName}>
+                            {r.body!.repo}
+                          </a>{' '}
+                          <code>{r.body!.revision.slice(0, 7)}</code>
+                        </td>
+                        <td><code>{r.body!.block.toLocaleString('en-US')}</code></td>
+                        <td>{reasonLabel(r.line!.reason) ?? '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))
+        )}
+      </section>
+
+      <section id="miners" className={s.sectionMajor} aria-label="Miners on chain">
+        <div className={s.sectionIntro}>
+          <h2>Miners on chain.</h2>
+          <p>
+            Every UID with a committed soup body or announced serving endpoint on chain, joined with tonight’s standing.
+          </p>
+        </div>
+
+        {chain && page ? (
+          page.rows.length > 0 ? (
+            <>
+              <div className={s.dataTableWrap}>
+                <table className={s.dataTable} aria-label="Miners on chain">
+                  <thead>
+                    <tr>
+                      <th scope="col">
+                        <Link href={sortHref(sort, 'uid')} className={live.sortBtn}>
+                          UID {sort.key === 'uid' ? (sort.dir === 'asc' ? '↑' : '↓') : ''}
+                        </Link>
+                      </th>
+                      <th scope="col">Hotkey</th>
+                      <th scope="col">
+                        <Link href={sortHref(sort, 'tier')} className={live.sortBtn}>
+                          Tier {sort.key === 'tier' ? (sort.dir === 'asc' ? '↑' : '↓') : ''}
+                        </Link>
+                      </th>
+                      <th scope="col">Body</th>
+                      <th scope="col">
+                        <Link href={sortHref(sort, 'tonight')} className={live.sortBtn}>
+                          Tonight {sort.key === 'tonight' ? (sort.dir === 'asc' ? '↑' : '↓') : ''}
+                        </Link>
+                      </th>
+                      <th scope="col">Serving</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {page.rows.map((r) => {
+                      const paid = r.standing === 'seat' || r.standing === 'crown';
+                      return (
+                        <tr key={r.uid}>
+                          <td><strong>{r.uid}</strong></td>
+                          <td><code title={r.hotkey}>{shortKey(r.hotkey)}</code></td>
+                          <td><code>{r.tier ?? '—'}</code></td>
+                          <td>
+                            {r.body ? (
+                              <>
+                                <a href={hfTree(r.body.repo, r.body.revision)} className={live.partName}>
+                                  {r.body.repo}
+                                </a>{' '}
+                                <code>{r.body.revision.slice(0, 7)}</code>
+                              </>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td>
+                            {r.line ? (
+                              <a href={`#next-${r.tier}`} className={live.standingChip}>
+                                In line, #{r.line.position}
+                              </a>
+                            ) : (
+                              <span className={paid ? `${live.standingChip} ${live.standingPaid}` : live.standingChip}>
+                                {STANDING_LABEL[r.standing]}
+                              </span>
+                            )}
+                          </td>
+                          <td>{r.serving ? 'Endpoint announced' : 'No endpoint'}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {page.pages > 1 && (
+                <nav className={live.pager} aria-label="Miner pages">
+                  {page.page > 1 ? (
+                    <Link href={sortHref(sort, null, page.page - 1)} rel="prev">Previous</Link>
+                  ) : (
+                    <span>Previous</span>
+                  )}
+                  <span>
+                    {page.from}–{page.to} of {page.total}
+                  </span>
+                  {page.page < page.pages ? (
+                    <Link href={sortHref(sort, null, page.page + 1)} rel="next">Next</Link>
+                  ) : (
+                    <span>Next</span>
+                  )}
+                </nav>
+              )}
+
+              <p className={s.subMeta} style={{ marginTop: 14 }}>
+                Block {chain.block.toLocaleString('en-US')} on subnet {chain.netuid}. An announced endpoint means the miner can serve; Zils does not send traffic to miners yet.
+              </p>
+            </>
+          ) : (
+            <p className={live.noticeBanner}>
+              No miner has committed a body yet. <Link href="/soup">Bring a body to the soup</Link>.
+            </p>
+          )
+        ) : (
+          <p className={live.noticeBanner}>
+            The chain view is unavailable right now.
+          </p>
+        )}
+      </section>
+
+      <section id="payouts" className={s.sectionMajor} aria-label="How miners earn">
+        <div className={s.sectionIntro}>
+          <h2>How miners earn.</h2>
+          <p>
+            How miners train decision models, validators evaluate them, and weights reach the chain. Five fixed seats plus a solo crown per tier; empty seats burn.
+          </p>
+        </div>
+
+        <div className={s.seatStrip}>
+          {[1, 2, 3, 4, 5].map((seat) => (
+            <div key={seat} className={s.seatBox}>
+              <span className={s.seatShare}>16%</span>
+              <strong>Seat {seat}</strong>
+              <span>Earned if leave-one-out contribution is ≥ 0.5 pts, times role rate.</span>
+            </div>
+          ))}
+          <div className={s.seatBox}>
+            <span className={s.seatShare}>20%</span>
+            <strong>Solo crown</strong>
+            <span>Single non-house body beating every house model and the soup by ≥ 1.2 pts.</span>
+          </div>
+        </div>
+
+        <div style={{ marginTop: 28 }} className={s.dataTableWrap}>
+          <table className={s.dataTable}>
+            <thead>
+              <tr>
+                <th>Contributor role</th>
+                <th>Payout multiplier</th>
+                <th>Qualification rule</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Trainer</strong></td>
+                <td><code>1×</code></td>
+                <td>Original fine-tune well away from listed public models. Fine-tunes of a house model or release must beat their parent by ≥ 1.2 pts at launch.</td>
+              </tr>
+              <tr>
+                <td><strong>Scout</strong></td>
+                <td><code>0.25× – 1×</code></td>
+                <td>First valid commitment of an open model. Known-public models pay 0.25×; unlisted open finds away from listed models pay full 1×.</td>
+              </tr>
+              <tr>
+                <td><strong>House mix</strong></td>
+                <td><code>0.25×</code></td>
+                <td>Blends of house models and listed public models with less than 5% independent weight change.</td>
+              </tr>
+              <tr>
+                <td><strong>House model</strong></td>
+                <td><code>0×</code></td>
+                <td>Open starting models in every tier’s soup. They anchor quality and are never paid.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="history" className={s.sectionMajor}>
+        <div className={s.sectionIntro}>
+          <h2>Base election record.</h2>
+          <p>Recorded outcomes from our October 2026 sealed exams leading into the greedy-soup launch.</p>
+        </div>
+
+        <div className={s.timelineList}>
+          {TIMELINE.map((item) => (
+            <div key={item.title} className={s.timelineRow}>
+              <div className={s.timelineDate}>
+                <span>{item.date}</span>
+                <span className={item.win ? `${s.outcomeTag} ${s.outcomeWin}` : s.outcomeTag}>
+                  {item.outcome}
+                </span>
+              </div>
+              <div className={s.timelineCopy}>
+                <h3>{item.title}</h3>
+                <p>{item.body}</p>
+              </div>
+              {item.metric ? (
+                <div className={s.miniCompare}>
+                  <span className={s.miniCompareCap}>{item.metric}</span>
+                  {item.bars.map((bar) => (
+                    <div key={bar.label} className={s.miniBarRow}>
+                      <span>{bar.label}</span>
+                      <div className={s.probTrack}>
+                        <div
+                          className={bar.best ? `${s.probFill} ${s.probFillTop}` : s.probFill}
+                          style={{ width: `${bar.pct}%` }}
+                        />
+                      </div>
+                      <span style={{ textAlign: 'right', fontWeight: bar.best ? 600 : 400 }}>{bar.text}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div />
+              )}
+            </div>
+          ))}
+        </div>
+
+        <div className={s.evaluateLinks} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 24 }}>
+          <Link href="/soup" className={s.textLink}>
+            Read the greedy soup rules <ArrowUpRight size={15} aria-hidden="true" />
+          </Link>
+          <a href={`${docsUrl}/operations/soup`} className={s.textLink}>
+            Miner operations guide <ArrowUpRight size={15} aria-hidden="true" />
+          </a>
+        </div>
+      </section>
+    </RedesignShell>
   );
 }

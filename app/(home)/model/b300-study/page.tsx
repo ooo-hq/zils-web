@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { DetailsRow } from '@/components/site/details-row';
 import Link from 'next/link';
-import { SiteFrame } from '@/components/site/site-frame';
+import { RedesignShell } from '@/components/redesign/shell';
+import r from '@/components/redesign/redesign.module.css';
 import { SectionRow } from '@/components/site/section-row';
 import { jevTrained, jevMetrics } from '@/lib/jev-comparison';
 import miner from '@/public/model/b300-2026-10-10/miner-results.json';
@@ -47,8 +48,8 @@ const originalCandidates = [
 
 export default function B300StudyPage() {
   return (
-    <SiteFrame current="model">
-      <div className={`${s.res} ${s.page}`}>
+    <RedesignShell>
+      <div className={`${r.wrap} ${s.res} ${s.page}`}>
         <SectionRow label="Research · B300 study" />
         <div className={s.studyBody}>
         <header className="pb-12 pt-8">
@@ -153,6 +154,6 @@ export default function B300StudyPage() {
         </section>
         </div>
       </div>
-    </SiteFrame>
+    </RedesignShell>
   );
 }

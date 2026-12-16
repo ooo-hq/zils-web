@@ -37,8 +37,8 @@
 .amounts svg { color:var(--zils-accent); flex-shrink:0; }
 .amounts button:hover:enabled { border-color:var(--zils-accent); background:var(--zils-soft); }
 .amounts button:disabled { opacity:.5; cursor:default; }
-.button { display:inline-flex; align-items:center; justify-content:center; min-height:44px; border:0; border-radius:0; padding:11px 18px; font-family:var(--font-plex-mono),ui-monospace,monospace; text-transform:uppercase; letter-spacing:.06em; background:var(--zils-action); color:var(--zils-on-action); font-size:13px; font-weight:500; cursor:pointer; text-decoration:none; }
-.button:hover:enabled,.button[href]:hover { background:var(--zils-action-hover); }
+.button { display:inline-flex; align-items:center; justify-content:center; min-height:42px; border:1px solid var(--zils-action); border-radius:0; padding:10px 18px; font-family:var(--font-inter),ui-sans-serif,system-ui,sans-serif; letter-spacing:-.01em; background:var(--zils-action); color:var(--zils-on-action); font-size:14px; font-weight:500; cursor:pointer; text-decoration:none; }
+.button:hover:enabled,.button[href]:hover { background:var(--zils-action-hover); border-color:var(--zils-action-hover); }
 .button:disabled { opacity:.55; cursor:default; }
 .pending { margin-top:16px; }
 .pending p { color:var(--zils-muted); font-size:12px; line-height:1.6; margin:0 0 10px; }
@@ -79,7 +79,7 @@
 .transactionAmount { text-align:right; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .emptyHistory { padding:24px 0; border-block:1px solid var(--zils-edge); color:var(--zils-muted); font-size:13px; line-height:1.7; margin:0; }
 .loading { padding:24px 0; color:var(--zils-muted); font-size:14px; }
-.empty { padding:32px; border:1px solid var(--zils-edge); border-radius:10px; }
+.empty { padding:32px; border:1px solid var(--zils-edge-strong); border-radius:0; background:var(--zils-surface); }
 .empty>p { max-width:60ch; color:var(--zils-muted); font-size:14px; line-height:1.7; margin:12px 0 24px; }
 @media(max-width:900px) { .allowance,.histories { gap:28px; } }
 @media(max-width:720px) {

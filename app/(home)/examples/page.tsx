@@ -1,13 +1,18 @@
 import type { Metadata } from 'next';
-import recordedExamples from '@/data/decision-examples.json';
+import Link from 'next/link';
+import { ArrowUpRight } from 'lucide-react';
 import { z } from 'zod';
-import { BitcastExamples } from '@/components/bitcast-examples';
-import { SiteFrame } from '@/components/site/site-frame';
+import recordedExamples from '@/data/decision-examples.json';
+import { RedesignShell } from '@/components/redesign/shell';
+import { ExamplesInspector } from '@/components/redesign/examples-inspector';
+import { HandoffLedger } from '@/components/redesign/handoff-ledger';
+import s from '@/components/redesign/redesign.module.css';
 
 export const metadata: Metadata = {
-  title: 'Examples · Zils',
-  description: 'Compare recorded Zils and JEV decisions: survive a Doom corridor, review creator posts, find winning chess moves, sort sales replies, and referee a shopping AI.',
-  robots: { index: false, follow: false },
+  title: 'Zils Examples — Production Decision Use Cases',
+  description:
+    'Inspect how Zils handles support routing, community policy review, agent claim QA, and product matching—plus our measured 500-call Banking77 replay.',
+  alternates: { canonical: 'https://zils.ai/examples' },
 };
 
 const verdict = z.enum(['pass', 'fail']);
@@ -15,41 +20,138 @@ const replyIntent = z.enum(['meeting_acceptance', 'pricing_question', 'referral'
 const board = z.string().regex(/^[KQRBNPkqrbnp.]{64}$/);
 const square = z.string().regex(/^[a-h][1-8]$/);
 const move = z.object({
-  uci: z.string().regex(/^[a-h][1-8][a-h][1-8]$/), label: z.string().min(1),
-  fromSquare: square, toSquare: square, board, mate: z.boolean(),
-}).refine(row => row.uci === row.fromSquare + row.toSquare);
+  uci: z.string().regex(/^[a-h][1-8][a-h][1-8]$/),
+  label: z.string().min(1),
+  fromSquare: square,
+  toSquare: square,
+  board,
+  mate: z.boolean(),
+}).refine((row) => row.uci === row.fromSquare + row.toSquare);
 const position = z.object({
-  id: z.string(), title: z.string(), side: z.enum(['white', 'black']), board,
-  moves: z.array(move).min(2), zils: z.string(), jev: z.string(), before: z.string(),
-}).refine(row => row.moves.some(move => move.uci === row.zils && move.mate)
-  && row.moves.some(move => move.uci === row.jev && !move.mate)
-  && row.moves.some(move => move.uci === row.before)
-  && new Set(row.moves.map(move => move.uci)).size === row.moves.length);
+  id: z.string(),
+  title: z.string(),
+  side: z.enum(['white', 'black']),
+  board,
+  moves: z.array(move).min(2),
+  zils: z.string(),
+  jev: z.string(),
+  before: z.string(),
+}).refine(
+  (row) =>
+    row.moves.some((m) => m.uci === row.zils && m.mate) &&
+    row.moves.some((m) => m.uci === row.jev && !m.mate) &&
+    row.moves.some((m) => m.uci === row.before) &&
+    new Set(row.moves.map((m) => m.uci)).size === row.moves.length,
+);
 const exampleData = z.object({
-  examples: z.array(z.object({
-    id: z.string(), title: z.string(), brand: z.string(), tag: z.string(),
-    summary: z.string(), analysis: z.string(), brief: z.string(), content: z.string(),
-    productionReasoning: z.string(),
-    decisions: z.object({ production: verdict, base: verdict, zils: verdict, jev: verdict }),
-  })).min(1),
-  scores: z.array(z.object({
-    name: z.string(), note: z.string(), matches: z.number().int().nonnegative(), total: z.number().int().positive(),
-  }).refine(row => row.matches <= row.total)).min(1),
-  replies: z.array(z.object({
-    id: z.string(), content: z.string(), previous: z.string().nullable(),
-    intent: replyIntent, expected: replyIntent, jev: replyIntent, before: z.string(),
-  }).refine(row => row.intent === row.expected)).min(1),
+  examples: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      brand: z.string(),
+      tag: z.string(),
+      summary: z.string(),
+      analysis: z.string(),
+      brief: z.string(),
+      content: z.string(),
+      productionReasoning: z.string(),
+      decisions: z.object({ production: verdict, base: verdict, zils: verdict, jev: verdict }),
+    }),
+  ).min(1),
+  scores: z.array(
+    z.object({
+      name: z.string(),
+      note: z.string(),
+      matches: z.number().int().nonnegative(),
+      total: z.number().int().positive(),
+    }).refine((row) => row.matches <= row.total),
+  ).min(1),
+  replies: z.array(
+    z.object({
+      id: z.string(),
+      content: z.string(),
+      previous: z.string().nullable(),
+      intent: replyIntent,
+      expected: replyIntent,
+      jev: replyIntent,
+      before: z.string(),
+    }).refine((row) => row.intent === row.expected),
+  ).min(1),
   chess: z.object({
     examples: z.array(position).min(1),
     scores: z.object({
-      trained: z.number().int().nonnegative(), shared: z.number().int().nonnegative(), jev: z.number().int().nonnegative(),
+      trained: z.number().int().nonnegative(),
+      shared: z.number().int().nonnegative(),
+      jev: z.number().int().nonnegative(),
     }),
     total: z.number().int().positive(),
-  }).refine(row => Object.values(row.scores).every(score => score <= row.total)),
+  }).refine((row) => Object.values(row.scores).every((score) => score <= row.total)),
 });
 
 export default function ExamplesPage() {
   const data = exampleData.parse(recordedExamples);
 
-  return <SiteFrame current="examples"><BitcastExamples data={data} /></SiteFrame>;
+  return (
+    <RedesignShell current="examples">
+      <section className={s.subHero}>
+        <div>
+          <h1>Decisions your product already makes.</h1>
+          <p className={s.subMeta}>Illustrative payloads + measured 500-message live replay</p>
+        </div>
+        <p className={s.subHeroLead}>
+          Switch between four recurring B2B workflows to see the typed question, calibrated probability output, and where real feedback labels come from.
+        </p>
+      </section>
+
+      <section aria-label="Interactive decision examples" style={{ paddingBottom: 64 }}>
+        <ExamplesInspector />
+      </section>
+
+      <section className={s.sectionMajor} aria-labelledby="ledger-heading">
+        <HandoffLedger />
+      </section>
+
+      <section className={s.sectionMajor} aria-labelledby="archive-heading">
+        <div className={s.sectionIntro}>
+          <h2 id="archive-heading">Recorded Zils vs. comparator studies.</h2>
+          <p>
+            Bundled results from earlier recorded decision studies ({data.examples.length} creator reviews, {data.replies.length} sales reply classifications, and {data.chess.total} mate-in-one chess positions).
+          </p>
+        </div>
+        <div className={s.dataTableWrap}>
+          <table className={s.dataTable}>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Recorded matches</th>
+                <th>Scope &amp; notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.scores.map((row) => (
+                <tr key={row.name}>
+                  <td><strong>{row.name}</strong></td>
+                  <td><code>{row.matches} / {row.total}</code></td>
+                  <td>{row.note}</td>
+                </tr>
+              ))}
+              <tr>
+                <td><strong>Chess mate-in-one (trained Zils / shared / JEV)</strong></td>
+                <td><code>{data.chess.scores.trained} / {data.chess.scores.shared} / {data.chess.scores.jev} of {data.chess.total}</code></td>
+                <td>Held-out mate-in-one positions from the October 2026 chess study.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div className={s.heroActions} style={{ marginTop: 32 }}>
+          <Link href="/contact" className={s.btnPrimary}>
+            Replay one of your own decisions
+          </Link>
+          <a href="https://benchmark.zils.ai" className={s.btnSecondary}>
+            Browse benchmark.zils.ai <ArrowUpRight size={15} aria-hidden="true" style={{ marginLeft: 6 }} />
+          </a>
+        </div>
+      </section>
+    </RedesignShell>
+  );
 }

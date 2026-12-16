@@ -1,11 +1,10 @@
 import './global.css';
-import { IBM_Plex_Sans, IBM_Plex_Mono, Inter_Tight } from 'next/font/google';
+import { IBM_Plex_Sans, IBM_Plex_Mono, Inter_Tight, Inter, Grenze_Gotisch } from 'next/font/google';
 import { ThemeSync } from '@/components/theme';
 import { Toaster } from '@/components/ui/sonner';
 import { themeScript } from '@/lib/theme';
 
-// Plex Mono carries the headings and navigation; Plex Sans keeps longer
-// articles readable within the same type family.
+// Plex Mono carries technical readouts; Inter carries the public redesign; Plex Sans keeps workspace articles readable.
 const plexSans = IBM_Plex_Sans({
   subsets: ['latin'],
   weight: ['400', '500', '600'],
@@ -21,12 +20,23 @@ const interTight = Inter_Tight({
   weight: ['200', '300', '400', '500'],
   variable: '--font-inter-tight',
 });
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+  display: 'swap',
+});
+const grenzeGotisch = Grenze_Gotisch({
+  subsets: ['latin'],
+  weight: '600',
+  variable: '--font-grenze-gotisch',
+  display: 'swap',
+});
 
 export default function Layout({ children }: LayoutProps<'/'>) {
   return (
     <html
       lang="en"
-      className={`${plexSans.variable} ${plexMono.variable} ${interTight.variable}`}
+      className={`${plexSans.variable} ${plexMono.variable} ${interTight.variable} ${inter.variable} ${grenzeGotisch.variable}`}
       suppressHydrationWarning
     >
       <head>

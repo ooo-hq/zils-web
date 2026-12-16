@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { SiteFrame } from '@/components/site/site-frame';
+import { RedesignShell } from '@/components/redesign/shell';
+import r from '@/components/redesign/redesign.module.css';
+import pg from '@/components/redesign/playground-shell.module.css';
 import { SectionRow } from '@/components/site/section-row';
 import { DetailsRow } from '@/components/site/details-row';
 import { Reveal } from '@/components/site/reveal';
@@ -70,7 +72,9 @@ function Card({ example, index }: { example: Example; index: number }) {
 export default function BoxTrackPage() {
   const max = Math.max(...RESULTS.map(r => r.all));
   return (
-    <SiteFrame current="miners">
+    <RedesignShell>
+      <div className={r.wrap}>
+        <div className={pg.host} style={{ borderTop: 0, paddingTop: 12 }}>
       <SectionRow n="01" label="Feature track · boxes" note="Subnet 127 · pilot" />
       <header className={m.hero}>
         <p className={s.crumb}><Link href="/miners">Miners</Link> / Feature tracks</p>
@@ -170,6 +174,8 @@ export default function BoxTrackPage() {
         <Link href="/miners">All competitions</Link>
         <a href={GUIDE}>Box pilot guide</a>
       </div>
-    </SiteFrame>
+        </div>
+      </div>
+    </RedesignShell>
   );
 }

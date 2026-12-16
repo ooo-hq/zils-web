@@ -5,7 +5,6 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { BookOpen, Boxes, ChartLine, ChevronsUpDown, CreditCard, FlaskConical, GraduationCap, House, KeyRound, LogOut, SquareArrowOutUpRight } from 'lucide-react';
 import { useAuthSession } from '@/components/auth-session';
-import { ThemeToggle } from '@/components/theme';
 import { ZilsWordmark } from '@/components/zils-wordmark';
 import { billingApi, formatBalance } from '@/lib/billing';
 import { docsUrl } from '@/lib/shared';
@@ -84,8 +83,7 @@ export function ConsoleNav({ auth, billingUrl }: { auth?: { url: string; key: st
             <Link href="/billing" className={styles.menuItem} aria-current={path === '/billing' ? 'page' : undefined} onClick={() => setMenu(false)}><CreditCard size={15} aria-hidden="true" />Billing</Link>
             <button type="button" className={styles.menuItem} onClick={() => { setMenu(false); void signOut(); }} disabled={busy}><LogOut size={15} aria-hidden="true" />Sign out</button>
           </div>}
-        </div> : <span className={styles.email}>Not signed in</span>}
-        <ThemeToggle />
+        </div> : <Link href="/sign-in" className={styles.signInLink}>Sign in →</Link>}
       </div>
       {signOutError && <p role="alert" className={styles.alert}>{signOutError}</p>}
     </div>

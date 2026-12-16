@@ -1,16 +1,78 @@
-.legal { display: grid; grid-template-columns: 240px 1fr; }
-.aside { border-right: 1px solid var(--zs-line); }
-.article { padding: 64px 48px 80px; max-width: 760px; min-width: 0; }
-.h1 { margin: 0; font-weight: 300; font-size: clamp(40px, 5vw, 64px); letter-spacing: -0.03em; line-height: .98; color: var(--zs-fg); }
-.meta { margin: 16px 0 0; font-family: var(--font-plex-mono), ui-monospace, monospace; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--zs-t3); }
-.body > p:first-child { margin: 24px 0 0; font-size: 17px; line-height: 1.6; color: var(--zs-t1, var(--zs-fg)); }
-.section { margin-top: 48px; scroll-margin-top: 80px; }
-.section h2 { margin: 0; font-weight: 300; font-size: 24px; letter-spacing: -0.01em; color: var(--zs-fg); }
-.section p { margin: 12px 0 0; font-size: 15px; line-height: 1.7; color: var(--zs-t2); overflow-wrap: anywhere; }
-.section a { color: var(--zs-fg); text-decoration: underline; text-underline-offset: 4px; }
-.section a:hover { color: var(--zs-orange); }
-@media (max-width: 959px) {
-  .legal { grid-template-columns: 1fr; }
-  .aside { display: none; }
-  .article { padding: 44px 0 56px; }
+.head {
+  padding: 56px 0 32px;
+  display: grid;
+  gap: 24px;
+}
+.h1 {
+  margin: 0;
+  font-weight: 700;
+  font-size: clamp(36px, 4.8vw, 56px);
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  color: #0a0a0c;
+}
+.meta {
+  margin: 12px 0 0;
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
+  font-size: 12px;
+  color: #71717a;
+}
+.toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.toc a {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border: 1px solid #e4e4e7;
+  background: #ffffff;
+  color: #52525b;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.toc a:hover {
+  border-color: #0a0a0c;
+  color: #0a0a0c;
+}
+.article {
+  border-top: 2px solid #0a0a0c;
+  padding: 40px 0 80px;
+  max-width: 760px;
+}
+.body > p:first-child {
+  margin: 0;
+  font-size: 16.5px;
+  line-height: 1.6;
+  color: #0a0a0c;
+}
+.section {
+  margin-top: 40px;
+  padding-top: 32px;
+  border-top: 1px solid #e4e4e7;
+  scroll-margin-top: 84px;
+}
+.section h2 {
+  margin: 0;
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: -0.025em;
+  color: #0a0a0c;
+}
+.section p {
+  margin: 12px 0 0;
+  font-size: 15px;
+  line-height: 1.7;
+  color: #52525b;
+  overflow-wrap: anywhere;
+}
+.section a {
+  color: #4338ca;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.section a:hover {
+  color: #0a0a0c;
 }

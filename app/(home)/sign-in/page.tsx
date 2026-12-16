@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { SignInPanel } from '@/components/site/sign-in-panel';
+import { SignInView } from '@/components/redesign/sign-in-view';
 
 export const metadata: Metadata = {
   title: 'Sign in to Zils',
@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function SignInPage() {
-  return <SignInPanel />;
+  return <SignInView />;
 }
