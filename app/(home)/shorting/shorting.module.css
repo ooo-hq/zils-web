@@ -808,3 +808,82 @@
     font-size: 9px;
   }
 }
+
+.board { min-width: 0; font-size: 14px; }
+.boardHead, .controls, .legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.boardHead strong { font-size: 16px; font-weight: 500; }
+.boardHead span, .boardNote, .plot small, .controls span {
+  color: var(--zs-t2);
+  line-height: 1.55;
+  font-size: 13px;
+}
+.boardNote { margin: 14px 0; max-width: 96ch; }
+.tape, .historyPlot { margin: 16px 0; padding: 18px; background: var(--zs-raised); border: 1px solid var(--zs-line); }
+.bars { display: flex; gap: 3px; margin: 16px 0; }
+.bars button, .marketScroll button {
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.bars button {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: end;
+  gap: 6px;
+  font-size: clamp(10px,1.3vw,13px);
+  font-variant-numeric: tabular-nums;
+}
+.bars i { background: color-mix(in srgb, var(--zs-logo) 33%, transparent); width: 100%; }
+.bars button[aria-pressed=true] i, .bars button:hover i { background: var(--zs-logo); }
+.bars button[aria-pressed=true], .marketScroll th[aria-sort], .marketScroll td button, .legend span:first-child { color: var(--zs-logo); }
+.controls { justify-content: start; }
+.controls label, .plot label { display: flex; gap: 8px; align-items: center; }
+.controls span { margin-left: auto; }
+.controls .input { width: min(180px,100%); }
+.board .select { width: auto; max-width: 100%; }
+.marketScroll { max-height: 540px; overflow: auto; border: 1px solid var(--zs-line); }
+.marketScroll .table { background: var(--zs-panel); }
+.marketScroll th { position: sticky; top: 0; z-index: 1; }
+.marketScroll th:first-child { left: 0; z-index: 2; }
+.marketScroll td:first-child { position: sticky; left: 0; background: var(--zs-panel); }
+.marketScroll td button { max-width: 175px; overflow: hidden; text-overflow: ellipsis; display: block; }
+.marketScroll :is(th,td):not(:first-child) { text-align: right; }
+.marketScroll tr:hover td { background: var(--zs-raised); }
+.marketScroll .table td.lowRoom, .legend span:last-child { color: var(--zs-orange); }
+.board :focus-visible { outline: 2px solid var(--zs-logo); outline-offset: -2px; }
+.plot { margin-top: 12px; }
+.plot svg { display: block; width: 100%; height: 130px; }
+.plot label { margin-top: 8px; font-size: 13px; }
+.plot input { flex: 1; min-width: 0; accent-color: var(--zs-logo); }
+.legend { justify-content: start; margin-top: 6px; font-size: 13px; }
+@media (max-width: 650px) {
+  .tape, .historyPlot { padding: 10px; }
+  .marketScroll td button { max-width: 112px; }
+  .marketScroll .table :is(td,th) { padding: 10px 7px; }
+  .bars button span:first-child { display: none; }
+  .controls span { margin-left: 0; }
+  .controls .input, .controls .select { width: 100%; }
+}
+
+.compare { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 16px; }
+.compare .quickLink { font-size: 14px; color: var(--zs-fg); }
+.compare .quickLink[data-active='true'] { color: var(--zs-logo); }
+.compare + .boardNote { margin-top: 6px; }
+@media (max-width: 650px) {
+  .bars { gap: 1px; }
+  .bars button { overflow: hidden; }
+  .bars button span { font-size: 9px; }
+}

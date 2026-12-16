@@ -374,3 +374,39 @@ test('V3 averages the two tails with Swing, V3 Box uses return bands, and both e
   delete rows[0].challenger;
   assert.deepEqual(forecastPicks(f).selections.map(s => s.name), ['custom', 'stock', 'turnover']);
 });
+
+test('market collector rejects partial reads and preserves block order on reruns', t => {
+  const { frame, append } = require('../scripts/shorting-markets.cjs');
+  const fs = require('node:fs');
+  const dir = fs.mkdtempSync(join(require('node:os').tmpdir(), 'short-market-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const get = (api, data) => mainnetFixture({ method: 'state_call', params: [api, data, head] });
+  const input = { block: 200, hash: head, time: 123456, raw: get('SubnetInfoRuntimeApi_get_all_dynamic_info','0x'),
+    params: '0x01409c0000f4010000e0c4000080b2e60e0000000008070000f4010000204e000008070000',
+    markets: { 127: get('LendingRuntimeApi_market','0x7f00') } };
+  assert.throws(() => frame({ ...input, markets: {} }), /Incomplete/);
+  const snapshot = frame(input);
+  assert.equal(snapshot.cap, 5);
+  assert.equal(snapshot.rows[0].room, 0);
+  append(dir, snapshot);
+  append(dir, snapshot);
+  assert.throws(() => append(dir, { ...snapshot, block: 199, hash: previous }));
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'markets.json'))), [snapshot]);
+});
+
+test('market rankings exclude future forecasts, recycled IDs and unscored markets', () => {
+  const { compareMarkets } = require('../.private/test-build/shorting-markets');
+  const rows = Array.from({ length: 22 }, (_, i) => ({ id: i+1, registered: 4, pool: 2000, price: 10, proceeds: i }));
+  const frames = [{ block: 8, rows: rows.map(r => ({ ...r, proceeds: 0, price: 8 })) }, { block: 10, rows }];
+  const forecast = { block: 9, rows: rows.map(r => ({ netuid: r.id, registered: r.id === 22 ? 1 : 4, custom: { p_drop10: 1-r.id/100 } })) };
+  assert.ok(compareMarkets(frames, 0, forecast).every(r => r.drop === null));
+  const now = compareMarkets(frames, 1, forecast);
+  assert.equal(now[21].group, 'unscored');
+  assert.equal(now[20].group, 'market');
+  assert.equal(now[0].group, 'model');
+  assert.equal(now[19].group, 'both');
+  assert.equal(now[1].first, true);
+  assert.equal(now[1].move, 25);
+  frames[0].rows[1].registered = 3;
+  assert.equal(compareMarkets(frames, 1)[1].move, null);
+});

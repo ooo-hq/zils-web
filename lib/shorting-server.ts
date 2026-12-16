@@ -232,7 +232,7 @@ export async function scoreLiveSubnet(
   return value;
 }
 
-async function chainRpc<T>(
+export async function chainRpc<T>(
   rpcUrl: string,
   method: string,
   params: unknown[],
