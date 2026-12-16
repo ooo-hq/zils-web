@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { compareMarkets, samePool, type MarketFrame, type Pool } from '@/lib/shorting-markets';
 import type { Feed } from '@/lib/shorting-ledger';
+import design from '@/components/redesign/redesign.module.css';
 import s from './shorting.module.css';
 
 const columns = { id: 'Subnet', room: 'Room τ', share: 'Short share', proceeds: 'Proceeds τ', change: 'Change τ',
@@ -36,9 +37,9 @@ function PositionChart({ frames, pool, index, select }: {
           const prev = series[i-1];
           const h = peak ? r.proceeds / peak * 90 : 0;
           return <g key={frames[i].block}>
-            <rect x={x(i)-step*.38} y={100-h} width={step*.76} height={h} fill="var(--zs-logo)" opacity={i === index ? .85 : .32} />
-            {prev && <line x1={x(i-1)} y1={y(prev.price)} x2={x(i)} y2={y(r.price)} stroke="var(--zs-orange)" strokeWidth={2} />}
-            <circle cx={x(i)} cy={y(r.price)} r={i === index ? 4 : 2} fill="var(--zs-orange)" />
+            <rect x={x(i)-step*.38} y={100-h} width={step*.76} height={h} fill="var(--zils)" opacity={i === index ? .85 : .32} />
+            {prev && <line x1={x(i-1)} y1={y(prev.price)} x2={x(i)} y2={y(r.price)} stroke="var(--ink)" strokeWidth={2} />}
+            <circle cx={x(i)} cy={y(r.price)} r={i === index ? 4 : 2} fill="var(--ink)" />
           </g>;
         })}
       </svg>
@@ -86,7 +87,7 @@ export function MarketBoard({ forecast, onOpen, amount, onAmount }: {
     const timer = window.setInterval(load, 300000);
     return () => { controller.abort(); clearInterval(timer); };
   }, [refresh]);
-  const retry = <button className={s.actionBtn} onClick={() => setRefresh(v => v+1)}>Refresh markets</button>;
+  const retry = <button className={design.anchorLink} onClick={() => setRefresh(v => v+1)}>Refresh markets</button>;
   if (!frames) return <div role="status">{error ? <>Market snapshots unavailable. {retry}</> : 'Loading mainnet markets…'}</div>;
   const last = frames.length-1;
   const chosen = frames.findIndex(f => f.block === block);
@@ -173,14 +174,14 @@ export function MarketBoard({ forecast, onOpen, amount, onAmount }: {
       {focus && <div ref={chart} className={s.historyPlot}>
         <div className={s.boardHead}>
           <strong>Positioning history</strong>
-          {selected?.drop != null && <button className={s.actionBtn} onClick={()=>onOpen(selected.id)}>Open SN{selected.id} simulator</button>}
+          {selected?.drop != null && <button className={design.anchorLink} onClick={()=>onOpen(selected.id)}>Open SN{selected.id} simulator</button>}
           <button className={s.quickLink} onClick={()=>setFocus(undefined)}>Close history</button>
         </div>
         {selected ? <PositionChart frames={frames} pool={selected} index={index} select={select} /> :
           <p>SN{focus.id} was absent or had a different registration at this block.</p>}
       </div>}
-      <div className={s.marketScroll} tabIndex={0} role="region" aria-label="Short activity leaderboard">
-        <table className={s.table}>
+      <div className={`${design.dataTableWrap} ${s.marketScroll}`} tabIndex={0} role="region" aria-label="Short activity leaderboard">
+        <table className={`${design.dataTable} ${s.table}`}>
           <thead><tr>
             {(Object.keys(columns) as Sort[]).map(key => <th key={key} scope="col" aria-sort={key===sort ? dir===1?'ascending':'descending' : undefined}>
               <button onClick={()=>{setDir(key===sort ? -dir : key==='id'||key==='room' ? 1 : -1);setSort(key);}}>

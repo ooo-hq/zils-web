@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { SectionRow } from '@/components/site/section-row';
-import { SiteButton } from '@/components/site/site-button';
+import Link from 'next/link';
+import design from '@/components/redesign/redesign.module.css';
 import {
   RETURN_BINS,
   buildWhyTags,
@@ -55,8 +56,8 @@ function TrackRecord({ feed }: { feed: Feed | null | undefined }) {
         after 50,400 blocks. A hit means the closing price moved at least 10% in either direction.
         Missing or replaced subnets count as void. Daily windows overlap.
       </p>
-      <div className={s.tableWrap}>
-        <table className={s.table}>
+      <div className={`${design.dataTableWrap} ${s.tableWrap}`}>
+        <table className={`${design.dataTable} ${s.table}`}>
           <thead>
             <tr>
               <th>Forecast (UTC)</th><th>Scored / skipped</th><th>Settlement block</th>
@@ -369,28 +370,29 @@ export function ShortingShowcase({
 
   return (
     <>
-      <header className={s.hero}>
-        <div className={s.statusLine}>
-          <span className={`${s.dot} ${mainnetParams?.is_shorting_enabled ? s.dotLive : ''}`} aria-hidden="true" />
-          <span>
+      <header className={design.subHero}>
+        <div>
+          <h1>Bittensor shorting radar</h1>
+          <p className={design.subMeta}>
             {mainnetParams
-              ? `Mainnet V${mainnetParams.spec_version} shorting ${mainnetParams.is_shorting_enabled ? 'live' : 'off'} — ${mainnetParams.cover_multiple}× cover, ${mainnetParams.max_short_share_pct}% cap, ${mainnetParams.max_short_duration_days}d window`
-              : mainnetParamsError
-                ? `Mainnet unavailable (${mainnetParamsError})`
-                : 'Checking Bittensor Mainnet RPC…'}
-          </span>
+              ? `Mainnet V${mainnetParams.spec_version} · Shorts ${mainnetParams.is_shorting_enabled ? 'enabled' : 'disabled'} · ${mainnetParams.cover_multiple}× cover · ${mainnetParams.max_short_share_pct}% cap`
+              : mainnetParamsError ? 'Mainnet settings unavailable' : 'Checking mainnet settings…'}
+          </p>
         </div>
-
-        <h1 className={s.title}>Bittensor subnet shorting risk radar</h1>
-        <p className={s.lede}>
-          Explore open shorts, available capacity and price history alongside weekly forecasts for {published.length} subnets. {feed ? `Forecast date ${feed.latest.date} UTC.` : 'Showing the December 12, 2026 launch snapshot.'}
-        </p>
+        <div>
+          <p className={design.subHeroLead}>
+            Compare open shorts and remaining capacity with weekly price forecasts for {published.length} subnets.
+          </p>
+          <p className={design.subMeta}>
+            {feed ? `Forecast date ${feed.latest.date} UTC` : 'Launch snapshot · 12 December 2026'}
+          </p>
+        </div>
       </header>
 
       <section className={s.scannerWrap} aria-label="Subnet shorting scanner">
         <div className={s.toolbar}>
           <div className={s.modeTabs} role="tablist" aria-label="Dataset view">
-            <button type="button" role="tab" className={s.modeTab} aria-selected={mode === 'markets'}
+            <button type="button" role="tab" className={`${design.anchorLink} ${s.modeTab}`} aria-selected={mode === 'markets'}
               data-active={mode === 'markets'} onClick={() => handleSelectMode('markets')}>
               Short activity
             </button>
@@ -399,7 +401,7 @@ export function ShortingShowcase({
               role="tab"
               aria-selected={mode === 'live'}
               data-active={mode === 'live'}
-              className={s.modeTab}
+              className={`${design.anchorLink} ${s.modeTab}`}
               onClick={() => handleSelectMode('live')}
             >
               Mainnet ({published.length})
@@ -409,12 +411,12 @@ export function ShortingShowcase({
               role="tab"
               aria-selected={mode === 'replay'}
               data-active={mode === 'replay'}
-              className={s.modeTab}
+              className={`${design.anchorLink} ${s.modeTab}`}
               onClick={() => handleSelectMode('replay')}
             >
               Held-out backtest ({data.meta.n_replay_cases})
             </button>
-            <button type="button" role="tab" className={s.modeTab} aria-selected={mode === 'history'}
+            <button type="button" role="tab" className={`${design.anchorLink} ${s.modeTab}`} aria-selected={mode === 'history'}
               data-active={mode === 'history'} onClick={() => handleSelectMode('history')}>
               Track record
             </button>
@@ -870,8 +872,8 @@ export function ShortingShowcase({
         </div>
 
         <div className={s.twoCol}>
-          <div className={s.tableWrap}>
-            <table className={s.table}>
+          <div className={`${design.dataTableWrap} ${s.tableWrap}`}>
+            <table className={`${design.dataTable} ${s.table}`}>
               <thead>
                 <tr>
                   <th>Risk bucket</th>
@@ -895,8 +897,8 @@ export function ShortingShowcase({
             </table>
           </div>
 
-          <div className={s.tableWrap}>
-            <table className={s.table}>
+          <div className={`${design.dataTableWrap} ${s.tableWrap}`}>
+            <table className={`${design.dataTable} ${s.table}`}>
               <thead>
                 <tr>
                   <th>Model (n=444)</th>
@@ -972,12 +974,12 @@ export function ShortingShowcase({
               </div>
             </dl>
             <div className={s.ctaRow}>
-              <SiteButton href="/train" variant="primary">
+              <Link href="/train" className={design.btnPrimary}>
                 Train your own adapter
-              </SiteButton>
-              <SiteButton href="/z3" variant="secondary">
+              </Link>
+              <Link href="/z3" className={design.btnSecondary}>
                 Explore z3 models
-              </SiteButton>
+              </Link>
             </div>
           </div>
 

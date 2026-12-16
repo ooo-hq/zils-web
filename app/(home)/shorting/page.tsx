@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { SiteFrame } from '@/components/site/site-frame';
+import { RedesignShell } from '@/components/redesign/shell';
 import rawShowcase from '@/data/shorting-showcase.json';
 import { showcaseSchema } from '@/lib/shorting';
 import { shortingLiveConfig } from '@/lib/shorting-server';
@@ -27,8 +27,8 @@ export default function ShortingPage() {
   const liveApiConfigured = shortingLiveConfig().configured;
 
   return (
-    <SiteFrame>
+    <RedesignShell>
       <ShortingShowcase data={data} liveApiConfigured={liveApiConfigured} />
-    </SiteFrame>
+    </RedesignShell>
   );
 }
