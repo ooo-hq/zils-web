@@ -52,7 +52,7 @@ class Scale {
   }
 }
 
-function pools(hex: string) {
+export function pools(hex: string) {
   const r = new Scale(hex);
   const rows = r.vec(() => {
     if (!r.flag()) return null;

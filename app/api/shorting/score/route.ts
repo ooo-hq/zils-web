@@ -1,3 +1,4 @@
+import { loadShortingFeed } from '../../../../lib/shorting-feed';
 import showcase from '../../../../data/shorting-showcase.json';
 import {
   ShortingServiceError,
@@ -49,7 +50,8 @@ export async function POST(request: Request) {
 
   try {
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(45_000)]);
-    const result = await scoreLiveSubnet(netuid, ALLOWED, signal, fetch, Boolean(body.force));
+    const allowed = ALLOWED.has(netuid) ? ALLOWED : new Set((await loadShortingFeed())?.latest.rows.map(r => r.netuid));
+    const result = await scoreLiveSubnet(netuid, allowed, signal, fetch, Boolean(body.force));
     return Response.json(result, { headers });
   } catch (error) {
     const known = error instanceof ShortingServiceError;
