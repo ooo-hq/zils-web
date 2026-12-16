@@ -37,19 +37,17 @@ test('a signed-in visitor goes straight to the workspace', async ({ page }) => {
   expect(await page.evaluate(() => (window as unknown as { seen: boolean }).seen)).toBe(false);
 });
 
-test('the page has its own theme toggle and says new visitors get a workspace', async ({ page }) => {
+test('the page says new visitors get a workspace and links to Terms', async ({ page }) => {
   await page.goto('/sign-in');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.getByRole('button', { name: 'Light mode', exact: true }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.getByText('New here? Signing in creates your workspace.')).toBeVisible();
   await expect(page.getByText(/invite-only/)).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms');
+  await expect(page.getByRole('link', { name: 'Back to zils.ai' })).toHaveAttribute('href', '/');
 });
 
-test('the tags light in turn, and stay still under reduced motion', async ({ page }) => {
+test('the routing lanes light in turn, and stay still under reduced motion', async ({ page }) => {
   await page.goto('/sign-in');
-  const lit = () => page.locator('[class*="lit"]').first().textContent();
+  const lit = () => page.locator('[class*="laneLit"]').first().textContent();
   const first = await lit();
   await expect.poll(lit, { timeout: 5000 }).not.toBe(first);
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -61,10 +59,10 @@ test('the tags light in turn, and stay still under reduced motion', async ({ pag
 
 test.describe('phones', () => {
   test.use({ viewport: { width: 375, height: 800 } });
-  test('the halves stack, the tags drop and nothing scrolls sideways', async ({ page }) => {
+  test('the halves stack, the lanes drop and nothing scrolls sideways', async ({ page }) => {
     await page.goto('/sign-in');
     await expect(page.getByText('Account changes', { exact: true })).toBeHidden();
-    const art = await page.getByText('System 01').boundingBox();
+    const art = await page.getByText('Workspace', { exact: true }).boundingBox();
     const heading = await page.getByRole('heading', { name: 'Sign in.' }).boundingBox();
     expect(heading!.y).toBeGreaterThan(art!.y);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);

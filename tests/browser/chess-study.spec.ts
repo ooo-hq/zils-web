@@ -6,10 +6,7 @@ test('research links to the complete chess comparison and its downloadable evide
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await page.goto('/model');
-  const summary = page.locator('#chess-study');
-  await expect(summary).toContainText('260 of 512');
-  await expect(summary).toContainText('100%');
-  await summary.getByRole('link', { name: 'Read the chess study' }).click();
+  await page.locator('a[href="/model/chess-study"]').first().click();
   await expect(page).toHaveURL(/\/model\/chess-study$/);
   await expect(page.getByRole('heading', { name: 'Mate-in-one chess study.', exact: true })).toBeVisible();
   // Streamed metadata can briefly overlap the previous route during navigation.

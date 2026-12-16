@@ -249,10 +249,7 @@ test.describe('production checkout', () => {
     const add = page.getByRole('button', { name: 'Add $5', exact: true });
     await expect(add).toBeFocused();
     expect(await add.evaluate(el => getComputedStyle(el).outlineStyle)).toBe('solid');
-    await page.getByRole('button', { name: 'Dark mode', exact: true }).click();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    expect(await add.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(24, 25, 30)');
-    await page.screenshot({ path: '.private/billing-redesign-dark.png', fullPage: true });
+    expect(await add.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
     await page.goto('/usage');
     await expect(page.getByRole('region', { name: 'Account usage', exact: true }).getByText('$4.04', { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'API usage by model', exact: true })).toBeVisible();

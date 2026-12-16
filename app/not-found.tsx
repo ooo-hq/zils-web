@@ -1,27 +1,56 @@
 import Link from 'next/link';
-import { SectionRow } from '@/components/site/section-row';
-import { SiteFrame } from '@/components/site/site-frame';
-import { FormSkyline } from '@/components/site/form-skyline';
-import css from './not-found.module.css';
+import { RedesignShell } from '@/components/redesign/shell';
+import r from '@/components/redesign/redesign.module.css';
 
 export default function NotFound() {
   return (
-    <SiteFrame>
-      <SectionRow n="01" label="Not found" />
-      <div className={css.nf}>
-        <div className={css.c}>
-          <div>
-            <div className={css.code} aria-hidden="true">404</div>
-            <h1 className={css.h1}>No decision for this page.</h1>
-            <p className={css.p}>The link may be old, or the page has moved.</p>
-            <div className={css.btns}>
-              <Link href="/" className={css.primary}>Go home</Link>
-              <Link href="/examples" className={css.secondary}>See examples</Link>
-            </div>
+    <RedesignShell>
+      <div className={r.wrap}>
+        <section style={{ padding: '96px 0 112px', maxWidth: 640 }}>
+          <div
+            style={{
+              fontFamily: 'var(--font-plex-mono), ui-monospace, monospace',
+              fontSize: 12,
+              letterSpacing: '0.1em',
+              textTransform: 'uppercase',
+              color: '#4338ca',
+              marginBottom: 16,
+            }}
+          >
+            404 · Not found
           </div>
-        </div>
-        <FormSkyline />
+          <h1
+            style={{
+              margin: 0,
+              fontSize: 'clamp(40px, 5vw, 64px)',
+              fontWeight: 700,
+              letterSpacing: '-0.035em',
+              lineHeight: 1.02,
+              color: '#0a0a0c',
+            }}
+          >
+            No decision for this page.
+          </h1>
+          <p
+            style={{
+              margin: '18px 0 0',
+              fontSize: 16,
+              lineHeight: 1.55,
+              color: '#52525b',
+            }}
+          >
+            The link may be old, or the page has moved.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 32 }}>
+            <Link href="/" className={r.btnPrimary}>
+              Go home
+            </Link>
+            <Link href="/examples" className={r.btnSecondary}>
+              See examples
+            </Link>
+          </div>
+        </section>
       </div>
-    </SiteFrame>
+    </RedesignShell>
   );
 }

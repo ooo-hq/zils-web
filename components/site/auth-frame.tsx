@@ -1,28 +1,24 @@
 import Link from 'next/link';
-import type { CSSProperties, ReactNode } from 'react';
-import { ThemeToggle } from '@/components/theme';
+import type { ReactNode } from 'react';
 import { ZilsWordmark } from '@/components/zils-wordmark';
 import css from './sign-in-panel.module.css';
 
-const BARS = [55, 40, 70, 60, 85, 100, 70, 90, 60, 35];
-const CUT = [2, 6];
-
-/** The split sign-in layout: art on the left over the spectrum bars, the form on the right. */
+/** Split auth layout: dark-ink blueprint chamber on the left, stark white action column on the right. */
 export function AuthFrame({ label, art, children }: { label: string; art: ReactNode; children: ReactNode }) {
   return (
-    <div className={`zs ${css.auth}`}>
+    <div className={css.auth} data-theme="light">
       <div className={css.art}>
         <div className={css.artTop}>
           <Link href="/" aria-label="Zils home" className={css.mark}><ZilsWordmark /></Link>
           <span className={css.label}>{label}</span>
         </div>
         {art}
-        <div className={css.bars} aria-hidden="true">
-          {BARS.map((h, i) => <i key={i} className={CUT.includes(i) ? css.cut : ''} style={{ '--h': `${h}%`, '--i': i, backgroundPosition: `${Math.round(i * 100 / 9)}% 0` } as CSSProperties} />)}
-        </div>
+        <div className={css.artFoot}>Local CLI authorization · session stays on your machine</div>
       </div>
       <div className={css.formHalf}>
-        <div className={css.formTop}><ThemeToggle className={css.theme} /></div>
+        <div className={css.formTop}>
+          <Link href="/" className={css.backLink}>Back to zils.ai</Link>
+        </div>
         <main id="main-content" tabIndex={-1} className={css.box}>
           {children}
           <p className={css.legal}>By signing in you agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy policy</Link>.</p>

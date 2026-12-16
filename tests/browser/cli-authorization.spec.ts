@@ -120,7 +120,7 @@ test('approval validates the returned redirect before the SDK can navigate', asy
 test('the CLI page uses the sign-in layout and its terminal follows each step', async ({ page }) => {
   await page.goto(path);
   await expect(page.getByRole('link', { name: 'Zils home' })).toHaveAttribute('href', '/');
-  await expect(page.getByRole('button', { name: 'Light mode', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to zils.ai', exact: true })).toHaveAttribute('href', '/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Connect your terminal.');
   const terminal = page.getByRole('figure', { name: 'Your terminal' });
   await expect(terminal).toContainText('zils login');

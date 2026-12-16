@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ChessStudyDetails } from '@/components/chess-study';
-import { SiteFrame } from '@/components/site/site-frame';
+import { RedesignShell } from '@/components/redesign/shell';
+import r from '@/components/redesign/redesign.module.css';
 import { SectionRow } from '@/components/site/section-row';
 import s from '@/components/research-guide.module.css';
 
@@ -13,8 +14,8 @@ export const metadata: Metadata = {
 
 export default function ChessStudyPage() {
   return (
-    <SiteFrame current="model">
-      <div className={`${s.res} ${s.page}`}>
+    <RedesignShell>
+      <div className={`${r.wrap} ${s.res} ${s.page}`}>
         <SectionRow label="Research · Chess study" />
         <div className={s.studyBody}>
         <header className="pb-10 pt-8">
@@ -26,6 +27,6 @@ export default function ChessStudyPage() {
         <ChessStudyDetails />
         </div>
       </div>
-    </SiteFrame>
+    </RedesignShell>
   );
 }

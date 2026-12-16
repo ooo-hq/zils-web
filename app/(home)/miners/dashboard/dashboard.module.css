@@ -8,15 +8,15 @@
 .loading { margin: 0; padding: 72px 40px; font-size: 15px; color: var(--zs-t2); }
 
 /* Headline, then the one action. */
-.hero { display: flex; justify-content: space-between; align-items: end; gap: 32px 48px; padding: 72px 40px 44px; border-bottom: 1px solid var(--zs-line); }
-.hero h1, .gate h1 { margin: 0; font-weight: 300; font-size: clamp(44px, 6vw, 84px); letter-spacing: -0.03em; line-height: .98; }
-.hotkey { margin: 16px 0 0; }
-.hotkey code { font-size: 13px; letter-spacing: .04em; color: var(--zs-t3); }
+.hero { display: flex; justify-content: space-between; align-items: end; gap: 32px 48px; padding: 48px 0 40px; border-bottom: 2px solid #0a0a0c; }
+.hero h1, .gate h1 { margin: 0; font-weight: 700; font-size: clamp(36px, 5vw, 60px); letter-spacing: -0.035em; line-height: 1.02; color: #0a0a0c; }
+.hotkey { margin: 14px 0 0; }
+.hotkey code { font-size: 13px; letter-spacing: .04em; color: #71717a; }
 .fresh { display: grid; gap: 14px; width: min(100%, 420px); flex: none; }
-.fresh p, .gate p { margin: 0; font-size: 15.5px; line-height: 1.55; color: var(--zs-t2); }
-.gate { display: grid; gap: 20px; max-width: 760px; padding: 72px 40px 80px; }
-.gate h1 { font-size: clamp(40px, 5.2vw, 68px); }
-.gate code { font-size: 13.5px; color: var(--zs-fg); }
+.fresh p, .gate p { margin: 0; font-size: 15.5px; line-height: 1.55; color: #52525b; }
+.gate { display: grid; gap: 20px; max-width: 720px; padding: 48px 0 72px; }
+.gate h1 { font-size: clamp(36px, 4.8vw, 56px); }
+.gate code { font-size: 13.5px; color: #0a0a0c; }
 .links { display: flex; gap: 24px; }
 :is(.links, .quiet, .now, .notes) a { color: var(--zs-t2); text-decoration: underline; text-decoration-color: rgba(var(--zs-fg-rgb), .3); text-underline-offset: 3px; }
 :is(.links, .quiet, .now, .notes) a:hover { color: var(--zs-fg); }
@@ -44,7 +44,7 @@
    sits unpaid or was left out, and takes the error colour when the body was refused. */
 .tag { display: inline-flex; align-items: center; gap: 10px; width: fit-content; margin: 0; padding: 6px 12px 6px 6px; border: 1px solid rgba(var(--zs-fg-rgb), .2); color: var(--zs-fg); }
 .tag i { width: 18px; height: 18px; border: 1px solid rgba(var(--zs-fg-rgb), .3); background: repeating-linear-gradient(135deg, rgba(var(--zs-fg-rgb), .3) 0 1px, transparent 1px 5px); }
-.tag[data-tone="good"] i { border: 0; background: var(--zs-spectrum); }
+.tag[data-tone="good"] i { border: 0; background: #4338ca; }
 .tag[data-stage="refused"] i { border-color: var(--zs-bad); background: var(--zs-bad); }
 .tag[data-stage="refused"] { color: var(--zs-bad); }
 
@@ -63,7 +63,7 @@
 .track { display: block; height: 6px; background: rgba(var(--zs-fg-rgb), .05); }
 .track i { display: block; height: 100%; transform-origin: left; }
 /* The bar is a window onto one spectrum laid across the whole track, so a longer bar reaches further into the cool end. */
-.track i[data-kind="yours"] { background: var(--zs-spectrum); background-size: calc(10000% / var(--score)) 100%; }
+.track i[data-kind="yours"] { background: #4338ca; }
 .track i[data-kind="soup"] { background: repeating-linear-gradient(135deg, rgba(var(--zs-fg-rgb), .34) 0 1px, transparent 1px 5px); border-right: 1px solid rgba(var(--zs-fg-rgb), .4); }
 .categories td:last-child .score span { color: var(--zs-t2); }
 
@@ -72,8 +72,7 @@
 .split > .quiet { grid-column: 1 / -1; }
 .lead { display: grid; gap: 22px; align-content: start; padding: 34px 40px 38px; border-right: 1px solid var(--zs-line); min-width: 0; }
 .figure { margin: 0; font-size: 15px; line-height: 1.4; color: var(--zs-t2); }
-.figure b { display: block; width: fit-content; margin-bottom: 8px; font-weight: 200; font-size: clamp(88px, 10vw, 140px); letter-spacing: -0.05em; line-height: .85; font-variant-numeric: tabular-nums;
-  background: var(--zs-spectrum-text); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.figure b { display: block; width: fit-content; margin-bottom: 8px; font-weight: 700; font-size: clamp(64px, 8vw, 112px); letter-spacing: -0.05em; line-height: .9; font-variant-numeric: tabular-nums; color: #0a0a0c; }
 .counts { margin: 0; }
 .counts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 14px 0; border-top: 1px solid var(--zs-line); }
 .counts dd { margin: 0; font-weight: 300; font-size: 24px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--zs-fg); }
@@ -86,7 +85,7 @@
 .table tbody tr:hover td { background: var(--zs-raised); }
 .table tr[data-paid] td { color: var(--zs-fg); }
 .table code { font-size: 12.5px; }
-.chip { display: inline-block; width: 10px; height: 10px; margin-right: 8px; background: var(--zs-spectrum); vertical-align: -1px; }
+.chip { display: inline-block; width: 10px; height: 10px; margin-right: 8px; background: #4338ca; vertical-align: -1px; }
 
 .notes { display: grid; gap: 12px; max-width: 760px; }
 .notes p { margin: 0; font-size: 14.5px; line-height: 1.65; color: var(--zs-t2); }

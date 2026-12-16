@@ -28,10 +28,10 @@ async function account(page: Page, signedIn = true, failSignOut = false) {
   return { requests, errors };
 }
 
-test('signed-out visitors get started from the header', async ({ page }) => {
+test('signed-out visitors sign in from the header', async ({ page }) => {
   const { errors } = await account(page, false);
   await page.goto('/model');
-  await page.locator('header').getByRole('link', { name: 'Get started', exact: true }).click();
+  await page.locator('header').getByRole('link', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sign in.', exact: true })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Email' })).toBeVisible();
   expect(errors).toEqual([]);
@@ -58,9 +58,9 @@ test('account menu follows navigation and signing out clears both header and wor
   await sidebar.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sign in to Zils', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Ways to start' })).toHaveCount(0);
-  await expect(sidebar.getByText('Not signed in', { exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: /Sign in/ })).toBeVisible();
   await page.goto('/model');
-  await expect(page.locator('header').getByRole('link', { name: 'Get started', exact: true })).toBeVisible();
+  await expect(page.locator('header').getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
   expect(requests.filter(request => request === 'POST /auth/v1/logout')).toHaveLength(1);
   expect(errors).toEqual([]);
 });
@@ -71,7 +71,7 @@ test('server sign-out failure reports local sign-out honestly', async ({ page })
   await page.getByRole('button', { name: 'Account', exact: true }).click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page.locator('header').getByRole('alert')).toHaveText('Signed out on this device. Server sign-out could not be confirmed.');
-  await expect(page.locator('header').getByRole('link', { name: 'Get started', exact: true })).toBeVisible();
+  await expect(page.locator('header').getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
 });
 
 test('workspace account controls stay at the top on mobile', async ({ page }) => {

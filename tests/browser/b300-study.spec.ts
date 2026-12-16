@@ -4,7 +4,7 @@ test('research links to the B300 study and its downloadable evidence', async ({ 
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/model');
-  await page.getByRole('link', { name: 'Practical models for miners', exact: true }).click();
+  await page.locator('a[href="/model/b300-study"]').first().click();
   await expect(page).toHaveURL(/\/model\/b300-study$/);
   await expect(page.getByRole('heading', { name: 'Practical models for miners.', exact: true })).toBeVisible();
   await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);

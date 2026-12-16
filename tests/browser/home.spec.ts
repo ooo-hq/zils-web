@@ -1,74 +1,40 @@
 import { test, expect } from '@playwright/test';
 
-const HEADINGS = [
-  'Teach AI to make decisions your way.',
-  'Show it what a good answer looks like.',
-  'Same idea, different jobs.',
-  'What you get.',
-  'See what training changed.',
-  'Start with a decision you know how to make.',
-];
-
-test('home headings appear in order', async ({ page }) => {
+test('home renders hero, Fit specimen, live handoff ledger, and implemented primitives', async ({ page }) => {
   await page.goto('/');
-  const texts = await page.locator('main h1, main h2').allInnerTexts();
-  expect(texts.map(t => t.replace(/\s+/g, ' ').trim())).toEqual(HEADINGS);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Custom decision models for your product.');
+  await expect(page.getByRole('tab', { name: 'CLI scan' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Coding agent' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Wrap a call' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Coding agent' }).click();
+  await expect(page.getByRole('tab', { name: 'Coding agent' })).toHaveAttribute('aria-selected', 'true');
+
+  // Implemented API primitives only
+  await expect(page.getByText('choice · up to 255 options')).toBeVisible();
+  await expect(page.getByText('noul · binary probability')).toBeVisible();
+  await expect(page.getByText('score · ordered numeric scale')).toBeVisible();
 });
 
-test('research bars show both percentages once in view', async ({ page }) => {
+test('live Banking77 handoff ledger switches cutoffs cleanly', async ({ page }) => {
   await page.goto('/');
-  const research = page.getByRole('region', { name: 'See what training changed.' });
-  await research.scrollIntoViewIfNeeded();
-  const chart = research.getByRole('figure');
-  await expect(chart.getByText('70.6%', { exact: true })).toBeVisible();
-  await expect(chart.getByText('79.2%', { exact: true })).toBeVisible();
+  const ledger = page.locator('#ledger');
+  await expect(ledger).toContainText('253/255');
+  await expect(ledger).toContainText('0.38s');
+  await expect(ledger).toContainText('1.37s');
+  const buttons = ledger.getByRole('button');
+  expect(await buttons.count()).toBeGreaterThanOrEqual(3);
+  await buttons.nth(1).click();
+  await expect(ledger).toContainText('0.96');
 });
 
-test('reduced motion shows the research bars at once', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+test('data-handling section links to /privacy', async ({ page }) => {
   await page.goto('/');
-  const research = page.getByRole('region', { name: 'See what training changed.' });
-  await expect(research.locator('[data-fill]').first()).toHaveCSS('transform', 'none');
-  await expect(research.getByRole('figure').getByText('70.6%', { exact: true })).toBeVisible();
-});
-
-test('Show another message cycles to a different message', async ({ page }) => {
-  await page.goto('/');
-  const cell = page.getByRole('region', { name: 'A new message comes in.' });
-  const before = await cell.textContent();
-  await cell.getByRole('button', { name: /Show another message/ }).click();
-  await expect.poll(() => cell.textContent()).not.toBe(before);
-});
-
-test('Before you upload links to the data-handling page', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.getByRole('link', { name: /Read how data is handled/ })).toHaveAttribute('href', '/privacy');
-});
-
-test('jobs section keeps the Rank options badge and the CTA pair', async ({ page }) => {
-  await page.goto('/');
-  const jobs = page.getByRole('region', { name: 'Same idea, different jobs.' });
-  await expect(jobs.getByText('New in SDK 0.3.0 · Experimental', { exact: true })).toBeVisible();
-  await expect(jobs.getByRole('heading', { name: 'Rank options.' })).toBeVisible();
-  await expect(jobs.getByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/sign-in');
-  await expect(jobs.getByRole('link', { name: 'See examples' })).toHaveAttribute('href', '/examples');
-});
-
-test('section 04 readout cards are marked as placeholders', async ({ page }) => {
-  await page.goto('/');
-  const cards = page.locator('[data-readout]');
-  await expect(cards).toHaveCount(3);
-  for (const card of await cards.all()) {
-    await expect(card).toHaveAttribute('data-placeholder', 'true');
-    await expect(card.getByText('illustrative', { exact: true })).toBeVisible();
-  }
-  await expect(cards.nth(2)).toContainText('/v1/systemone');
-  await expect(cards.nth(2)).not.toContainText('zils.decide');
+  await expect(page.locator('a[href="/privacy"]').first()).toBeVisible();
 });
 
 test('no horizontal overflow at 375px', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/');
-  await page.getByRole('region', { name: 'Start with a decision you know how to make.' }).scrollIntoViewIfNeeded();
+  await page.locator('#evaluate').scrollIntoViewIfNeeded();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
