@@ -1,6 +1,8 @@
 /* Workspace console in the stark B&W + Zils cobalt Calibration Ledger system.
    Bridges both .zs and --zils-* tokens so every signed-in workspace page inherits the redesign cleanly. */
-.shell {
+.shell,
+.shell.shell,
+:global([data-theme=light]) .shell.shell {
   --zs-gutter: #f5f5f3;
   --zs-panel: #ffffff;
   --zs-raised: #f5f5f3;
@@ -268,7 +270,9 @@
 .main.bleed { max-width: none; padding: 0 40px 96px; }
 
 @media (max-width: 860px) {
-  .shell { grid-template-columns: minmax(0, 1fr); }
+  .shell,
+.shell.shell,
+:global([data-theme=light]) .shell.shell { grid-template-columns: minmax(0, 1fr); }
   .sidebar {
     position: static;
     height: auto;
