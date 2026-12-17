@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
 import showcase from '../../data/shorting-showcase.json';
 
+test.beforeEach(async ({page}) => {
+  await page.route('**/api/shorting/streaming', route => route.fulfill({ status: 503, json: {} }));
+});
+
 test('Rescore live refreshes the selected row and leaves its last verified result on failure', async ({ page }) => {
   const row = showcase.live_subnets.find(r => r.netuid === 127)!;
   await page.route('**/api/shorting/history', route => route.fulfill({ status: 503, json: {} }));
@@ -95,4 +99,57 @@ test('Market replay compares forecasts, filters by room and checks selected capa
   await page.getByRole('button', { name: 'Refresh SN127 market' }).click();
   await expect(page.getByText('Capacity unverified. Simulation only.')).toBeVisible();
   await expect(page.getByText(/Exceeds available room/)).toHaveCount(0);
+});
+
+test('Streaming V4 compares a matched forecast, shows training and separates backfills', async ({ page }) => {
+  const row = showcase.live_subnets.find(r => r.netuid === 127)!;
+  const origin = '0x' + '1'.repeat(64);
+  const base = { date: '2026-12-16', block: 10000000, version: 104, backfill: true };
+  await page.route('**/api/shorting/mainnet*', route => route.fulfill({status:503,json:{}}));
+  await page.route('**/api/shorting/history',route => route.fulfill({json:{
+    latest:{...base,hash:origin,rows:[{...row,challenger:{probability:.3}}]},
+    rounds:[{...base,count:1,skipped:0,voids:0,target:10050400,scores:null}],
+  }}));
+  await page.route('**/api/shorting/streaming',route => route.fulfill({json:{
+    history:[{date:null,block:9695580,at:'2026-12-16T23:17:11Z',steps:104,version:104}],
+    latest:{...base,origin,picks:[127],rows:[{id:127,eligible:row.features.tao_in>=1000,drop:.23,squeeze:.08,carry:.6,bands:Array(11).fill(1/11)}]},
+    rounds:[{...base,score:null}],
+  }}));
+  await page.goto('/shorting?view=streaming');
+  await expect(page.getByRole('heading',{name:'Streaming V4'})).toBeVisible();
+  await expect(page.getByText('No live results yet')).toBeVisible();
+  await page.getByText('Training history').click();
+  await expect(page.getByText('Historical training')).toBeVisible();
+  await page.getByLabel('Search V4 subnets').fill('missing');
+  await expect(page.getByText(/No matching subnets/)).toBeVisible();
+  await page.getByLabel('Search V4 subnets').fill('127');
+  await page.getByLabel('Filter V4 subnets').selectOption('picks');
+  await expect(page.getByText('31.0%', {exact:true})).toBeVisible();
+  await page.getByRole('button',{name:/SN127 /}).click();
+  await expect(page.getByText(/Streaming V4 · 31.0% move/)).toBeVisible();
+  await page.getByRole('tab',{name:'Track record'}).click();
+  await expect(page.getByRole('columnheader',{name:'Streaming V4'})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Step 104'})).toHaveAttribute('href',/shorting-v4-data\/2026-12-16.json/);
+});
+
+test('Streaming V4 keeps settled history visible during a forecast rollover', async ({ page }) => {
+  await page.route('**/api/shorting/mainnet*', route => route.fulfill({ status: 503, json: {} }));
+  const initial = { date: '2026-12-16', block: 10000000, version: 104, backfill: false };
+  await page.route('**/api/shorting/history', route => route.fulfill({ json: {
+    latest: { date: '2026-12-24', block: 10057600, rows: [showcase.live_subnets[0]] },
+    rounds: [{ date: '2026-12-24', target: 10108000, scores: null }],
+  } }));
+  await page.route('**/api/shorting/streaming', route => route.fulfill({ json: {
+    history: [
+      { date: null, block: 9695580, at: '2026-12-16T23:17:11Z', steps: 104, version: 104 },
+      { date: initial.date, block: 10050400, at: '2026-12-23T23:17:11Z', steps: 8, version: 112 },
+    ],
+    latest: { ...initial, rows: [], picks: [], created: '2026-12-16T23:18:00Z' },
+    rounds: [{ ...initial, score: { hits: 6, evaluated: 20, brier: .34, n: 100 } }],
+  } }));
+  await page.goto('/shorting?view=streaming');
+  await expect(page.getByText(/Waiting for matching daily and V4 snapshots/)).toBeVisible();
+  await expect(page.getByText('30.0%', { exact: true })).toBeVisible();
+  await expect(page.getByText(/6 \/ 20 · Brier 0.3400 on 100/)).toBeVisible();
+  await expect(page.getByLabel('V4 predictions')).toHaveCount(0);
 });

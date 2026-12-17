@@ -791,3 +791,24 @@
   .bars button { overflow: hidden; }
   .bars button span { font-size: 9px; }
 }
+
+.streamStats {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr;
+  margin: 18px 0 0;
+  background: var(--ledger);
+  border: 1px solid var(--rule);
+}
+.streamStats div { padding: 16px 18px; }
+.streamStats div + div { border-left: 1px solid var(--rule); }
+.streamStats dt, .streamStats small { color: var(--slate); font-size: 13px; }
+.streamStats dd { margin: 6px 0; font: 500 clamp(16px,1.65vw,24px) var(--mono); letter-spacing: -.04em; }
+.training { padding: 14px 0; margin: 0 0 22px; border-bottom: 1px solid var(--rule); }
+.training summary { cursor: pointer; font-weight: 600; }
+.streamMove { position: relative; font-weight: 600; }
+.streamMove span { position: absolute; background: var(--zils); opacity: .15; inset: 4px auto 4px 0; }
+@media (max-width: 760px) {
+  .streamStats { grid-template-columns: 1fr; }
+  .streamStats div { padding: 10px 14px; }
+  .streamStats div + div { border: 0; border-top: 1px solid var(--rule); }
+}
