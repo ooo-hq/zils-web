@@ -22,7 +22,7 @@ const STUDIES = [
   {
     date: 'Dec 2026',
     title: 'Structured Decision Index (benchmark.zils.ai)',
-    summary: 'Task-by-task public evaluations across Choice, Span, Box, Keep, Match, and Supersession—never collapsed into one opaque headline number.',
+    summary: 'Open, PR-friendly evaluations across Choice, Span, Box, Keep, Match, and Supersession (ooo-hq/structured-decision-index)—never collapsed into one opaque headline number.',
     href: 'https://benchmark.zils.ai',
     linkLabel: 'Open benchmark.zils.ai',
   },

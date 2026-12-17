@@ -6,16 +6,6 @@ const config = {
       beforeFiles: [
         {
           source: '/',
-          has: [{ type: 'host', value: 'benchmark\\.zils\\.ai' }],
-          destination: '/benchmark',
-        },
-        {
-          source: '/:sub(comparison|stress|supersession)',
-          has: [{ type: 'host', value: 'benchmark\\.zils\\.ai' }],
-          destination: '/benchmark/:sub',
-        },
-        {
-          source: '/',
           has: [{ type: 'host', value: 'shorting.zils.ai' }],
           destination: '/shorting',
         },
@@ -24,6 +14,17 @@ const config = {
   },
   async redirects() {
     return [
+      // Structured Decision Index now lives in ooo-hq/structured-decision-index on benchmark.zils.ai.
+      {
+        source: '/benchmark',
+        destination: 'https://benchmark.zils.ai',
+        permanent: true,
+      },
+      {
+        source: '/benchmark/:path*',
+        destination: 'https://benchmark.zils.ai/:path*',
+        permanent: true,
+      },
       // `curl -fsSL https://zils.ai/install.sh | sh` installs the miner CLI from the subnet repo.
       {
         source: '/install.sh',

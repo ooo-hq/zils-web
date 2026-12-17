@@ -117,6 +117,7 @@ export function RedesignShell({
                 <li><Link href="/soup">Soup</Link></li>
                 <li><Link href="/merge">Merge</Link></li>
                 <li><a href="https://github.com/ooo-hq/zils">GitHub</a></li>
+                <li><a href="https://github.com/ooo-hq/structured-decision-index">Benchmark Repo</a></li>
               </ul>
             </div>
             <div>
