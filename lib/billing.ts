@@ -50,13 +50,59 @@ export class BillingError extends Error {
   constructor(message: string, public readonly status: number, public readonly code?: 'checkout_paid' | 'billing_unavailable') { super(message); this.name = 'BillingError'; }
 }
 
+type InflightSummary = {
+  promise: Promise<BillingSummary>;
+  controller: AbortController;
+  waiters: number;
+};
+
+const inflightSummaries = new WeakMap<typeof fetch, Map<string, InflightSummary>>();
+
+function summaryMapFor(request: typeof fetch): Map<string, InflightSummary> {
+  let map = inflightSummaries.get(request);
+  if (!map) {
+    map = new Map();
+    inflightSummaries.set(request, map);
+  }
+  return map;
+}
+
+function waitForSummary(entry: InflightSummary, signal?: AbortSignal): Promise<BillingSummary> {
+  entry.waiters += 1;
+  let released = false;
+  const release = (abort: boolean) => {
+    if (released) return;
+    released = true;
+    entry.waiters -= 1;
+    if (abort && entry.waiters === 0) entry.controller.abort();
+  };
+  if (!signal) {
+    return entry.promise.finally(() => release(false));
+  }
+  return new Promise<BillingSummary>((resolve, reject) => {
+    const onAbort = () => {
+      release(true);
+      reject(new BillingError('The billing service could not be reached. Check your connection and try again.', 0));
+    };
+    if (signal.aborted) { onAbort(); return; }
+    signal.addEventListener('abort', onAbort, { once: true });
+    entry.promise.then(
+      value => { signal.removeEventListener('abort', onAbort); release(false); resolve(value); },
+      error => { signal.removeEventListener('abort', onAbort); release(false); reject(error); },
+    );
+  });
+}
+
 export function billingApi(rawUrl: string, token: () => Promise<string>, request: typeof fetch = fetch) {
   const base = serviceUrl(rawUrl);
-  async function send<T>(path: string, schema: z.ZodType<T>, body?: object, signal?: AbortSignal): Promise<T> {
+  async function readToken(): Promise<string> {
     let accessToken: string;
     try { accessToken = await token(); }
     catch { throw new BillingError('Your sign-in session could not be checked. Please try again.', 0); }
     if (!accessToken) throw new BillingError('Your session has expired. Please sign in again.', 401);
+    return accessToken;
+  }
+  async function fetchJson<T>(path: string, accessToken: string, schema: z.ZodType<T>, body?: object, signal?: AbortSignal): Promise<T> {
     const timeout = AbortSignal.timeout(30_000);
     let response: Response;
     try {
@@ -81,7 +127,9 @@ export function billingApi(rawUrl: string, token: () => Promise<string>, request
         : response.status === 409 ? 'This checkout could not be continued. Refresh your billing details to check its status.'
         : response.status === 410 ? 'This checkout has expired. Choose an amount to start again.'
         : response.status === 429 ? 'Too many requests. Wait a moment before trying again.'
-        : response.status === 503 ? 'Top-ups are not configured in this environment yet. Please try again later.'
+        : response.status === 503 ? (body === undefined
+          ? 'Billing and usage are temporarily unavailable. Please try again later.'
+          : 'Top-ups are not configured in this environment yet. Please try again later.')
         : 'The billing service could not complete this request. Please try again.';
       throw new BillingError(message, response.status, code);
     }
@@ -89,8 +137,29 @@ export function billingApi(rawUrl: string, token: () => Promise<string>, request
     if (!result.success) throw new BillingError('The billing service returned an unexpected response.', 502);
     return result.data;
   }
+  async function send<T>(path: string, schema: z.ZodType<T>, body?: object, signal?: AbortSignal): Promise<T> {
+    const accessToken = await readToken();
+    return fetchJson(path, accessToken, schema, body, signal);
+  }
+  async function loadSummary(signal?: AbortSignal): Promise<BillingSummary> {
+    const accessToken = await readToken();
+    if (signal?.aborted) throw new BillingError('The billing service could not be reached. Check your connection and try again.', 0);
+    const map = summaryMapFor(request);
+    const key = `${base}\0${accessToken}`;
+    let entry = map.get(key);
+    if (!entry) {
+      const controller = new AbortController();
+      const promise = fetchJson('/v1/billing', accessToken, summarySchema, undefined, controller.signal);
+      entry = { promise, controller, waiters: 0 };
+      map.set(key, entry);
+      const created = entry;
+      const cleanup = () => { if (map.get(key) === created) map.delete(key); };
+      void promise.then(cleanup, cleanup);
+    }
+    return waitForSummary(entry, signal);
+  }
   return {
-    summary: (signal?: AbortSignal) => send('/v1/billing', summarySchema, undefined, signal),
+    summary: loadSummary,
     checkout: (amountCents: number, idempotencyKey: string, signal?: AbortSignal) => {
       const parsed = intentSchema.safeParse({ amount_cents: amountCents, idempotency_key: idempotencyKey });
       if (!parsed.success) return Promise.reject(new BillingError('Choose a valid top-up amount and try again.', 400));
