@@ -600,6 +600,230 @@
       "zilsFalseLinks": 14,
       "minilmExact": 6,
       "diceExact": 12
+    },
+    "rawChatSgd": {
+      "cases": 500,
+      "excludedCandidates": 682,
+      "pairsPerModel": 2500,
+      "trainingPairs": 900,
+      "rows": [
+        {
+          "name": "Opus 5.5 \u00b7 zero-shot",
+          "exact": 397,
+          "found": 451,
+          "absentFalseLinks": 56,
+          "usdTotal": 2.78201,
+          "usdPer1000": 5.564,
+          "medianMs": 8212
+        },
+        {
+          "name": "Zils d3-mini \u00b7 raw-chat adapter",
+          "exact": 385,
+          "found": 413,
+          "absentFalseLinks": 32,
+          "usdTotal": 0.02346,
+          "usdPer1000": 0.047,
+          "medianMs": 1012
+        },
+        {
+          "name": "Zils d3-mini \u00b7 zero-shot default",
+          "exact": 328,
+          "found": 446,
+          "absentFalseLinks": 122,
+          "usdTotal": 0.02346,
+          "usdPer1000": 0.047,
+          "medianMs": null
+        },
+        {
+          "name": "Zils d3-mini \u00b7 frozen cutoff",
+          "exact": 285,
+          "found": 296,
+          "absentFalseLinks": 17,
+          "usdTotal": 0.02346,
+          "usdPer1000": 0.047,
+          "medianMs": null
+        },
+        {
+          "name": "Haiku 5.5 \u00b7 zero-shot",
+          "exact": 277,
+          "found": 329,
+          "absentFalseLinks": 68,
+          "usdTotal": 0.11627,
+          "usdPer1000": 0.233,
+          "medianMs": null
+        }
+      ],
+      "hybridLatestPositive": {
+        "escalated": 111,
+        "zilsCorrect": 407,
+        "opusCorrect": 437,
+        "hybridCorrect": 461,
+        "hybridFalseLinks": 67,
+        "usdTotal": 0.65447,
+        "usdPer1000": 1.309,
+        "medianMs": 1032
+      }
+    },
+    "rawChatLongMemEval": {
+      "cases": 68,
+      "distinctCases": 66,
+      "excludedCases": 10,
+      "distinctPairs": 385,
+      "rows": [
+        {
+          "name": "Zils d3-mini \u00b7 raw-chat adapter",
+          "exact": 42,
+          "exactDistinct": 42,
+          "found": 54,
+          "absentFalseLinks": 14,
+          "absentFalseDistinct": 13,
+          "usdTotal": 0.00583,
+          "usdPer1000": 0.088,
+          "medianMs": 1098
+        },
+        {
+          "name": "Opus 5.5 \u00b7 zero-shot",
+          "exact": 42,
+          "exactDistinct": 41,
+          "found": 60,
+          "absentFalseLinks": 20,
+          "absentFalseDistinct": 19,
+          "usdTotal": 0.52313,
+          "usdPer1000": 7.926,
+          "medianMs": 10125
+        },
+        {
+          "name": "Haiku 5.5 \u00b7 zero-shot",
+          "exact": 37,
+          "exactDistinct": 37,
+          "found": 59,
+          "absentFalseLinks": 24,
+          "absentFalseDistinct": 22,
+          "usdTotal": 0.02066,
+          "usdPer1000": 0.313,
+          "medianMs": null
+        },
+        {
+          "name": "Zils d3-mini \u00b7 zero-shot pairwise",
+          "exact": 34,
+          "exactDistinct": 33,
+          "found": 63,
+          "absentFalseLinks": 29,
+          "absentFalseDistinct": 28,
+          "usdTotal": 0.00583,
+          "usdPer1000": 0.088,
+          "medianMs": null
+        }
+      ],
+      "hybridLatestPositive": {
+        "escalated": 23,
+        "zilsCorrect": 45,
+        "opusCorrect": 46,
+        "hybridCorrect": 49,
+        "hybridFalseLinks": 20,
+        "usdTotal": 0.18207,
+        "usdPer1000": 2.759,
+        "medianMs": 1253
+      }
+    },
+    "frontierBoundary": {
+      "date": "2026-12-17",
+      "reader": "gpt-6.3-astra (low reasoning)",
+      "longMemEvalS": {
+        "cases": 54,
+        "excluded": 24,
+        "stalePruned": 46,
+        "staleEligible": 51,
+        "currentWronglyPruned": 0,
+        "rows": [
+          {
+            "name": "E5+BM25 top-12 (no Zils)",
+            "retrievalHit": 54,
+            "qaCorrect": 51,
+            "estMemoryTokens": 1043,
+            "localMs": 2.9,
+            "frontierMs": 3294
+          },
+          {
+            "name": "E5+BM25 top-6 (no Zils)",
+            "retrievalHit": 53,
+            "qaCorrect": 50,
+            "estMemoryTokens": 488,
+            "localMs": 2.9,
+            "frontierMs": 3512
+          },
+          {
+            "name": "Full user history (~242 turns)",
+            "retrievalHit": 54,
+            "qaCorrect": 49,
+            "estMemoryTokens": 17416,
+            "localMs": 0.0,
+            "frontierMs": 3299
+          },
+          {
+            "name": "E5+BM25 top-6 + Zils Supersession",
+            "retrievalHit": 53,
+            "qaCorrect": 48,
+            "estMemoryTokens": 397,
+            "localMs": 6529.3,
+            "frontierMs": 3616
+          },
+          {
+            "name": "E5+BM25 top-12 + Keep + Supersession",
+            "retrievalHit": 39,
+            "qaCorrect": 42,
+            "estMemoryTokens": 82,
+            "localMs": 1779.3,
+            "frontierMs": 3480
+          }
+        ]
+      },
+      "stateMemBench": {
+        "cases": 60,
+        "excluded": 262,
+        "rows": [
+          {
+            "name": "Full transcript (3\u201311k tok)",
+            "gold": 57,
+            "setA": 29,
+            "setB": 28,
+            "drift": 3,
+            "estMemoryTokens": 9209
+          },
+          {
+            "name": "E5+BM25 top-12 (no Zils)",
+            "gold": 20,
+            "setA": 10,
+            "setB": 10,
+            "drift": 19,
+            "estMemoryTokens": 490
+          },
+          {
+            "name": "E5+BM25 top-6 + Zils Supersession",
+            "gold": 20,
+            "setA": 11,
+            "setB": 9,
+            "drift": 21,
+            "estMemoryTokens": 231
+          },
+          {
+            "name": "E5+BM25 top-6 (no Zils)",
+            "gold": 19,
+            "setA": 10,
+            "setB": 9,
+            "drift": 21,
+            "estMemoryTokens": 253
+          },
+          {
+            "name": "E5+BM25 top-12 + Keep + Supersession",
+            "gold": 18,
+            "setA": 9,
+            "setB": 9,
+            "drift": 24,
+            "estMemoryTokens": 209
+          }
+        ]
+      }
     }
   }
 }

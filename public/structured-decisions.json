@@ -1078,10 +1078,38 @@
     "cases": 68,
     "metric": "Exact target",
     "secondary": "False links",
-    "description": "Negative boundary test: feed raw multi-topic chat turns directly to record-to-record supersession without upstream atomic fact extraction.",
-    "notes": "All 68 of 78 LongMemEval knowledge-update items with 2 sessions and exactly 1 has_answer user turn in each session (excludes 10 items with 0 or 2 user has_answer turns). False links counts paired gold-removed absent-target cases. Turning on the conversational eligibility filter ignored 63 of 68 mixed fact-and-question turns. Demonstrates that Supersession requires atomic records rather than raw multi-topic chat paragraphs.",
+    "description": "Match a raw multi-topic chat update directly to the earlier user turn it supersedes across five or six session turns, without upstream atomic fact extraction.",
+    "notes": "All 68 of 78 LongMemEval knowledge-update items with 2 sessions and exactly 1 has_answer user turn in each session (excludes 10 items without a unique marked user turn per session; 66 distinct inputs after excluding 2 duplicates). False links counts paired target-removed absent cases. A raw-chat LoRA trained on 900 synthetic pairs (no LongMemEval data) lifted Zils from 6/68 (earlier local v2) and 34/68 (hosted zero-shot) to 42/68 exact \u2014 matching Opus 5.5 (42/68) with fewer false links (14 vs. 20; 42/66 vs. 41/66 distinct, 13 vs. 19 false links) at ~$0.0058 vs. $0.521 gateway cost (~90x cheaper).",
     "source": "LongMemEval (xiaowu0162/longmemeval-cleaned) \u00b7 Zils December 2026",
     "rows": [
+      {
+        "model": "Zils d3-mini",
+        "method": "Raw-chat adapter \u00b7 pairwise",
+        "score": 0.6176,
+        "secondary": 14,
+        "runs": 1
+      },
+      {
+        "model": "Opus 5.5",
+        "method": "Zero-shot \u00b7 effort low",
+        "score": 0.6176,
+        "secondary": 20,
+        "runs": 1
+      },
+      {
+        "model": "Haiku 5.5",
+        "method": "Zero-shot \u00b7 tool",
+        "score": 0.5441,
+        "secondary": 24,
+        "runs": 1
+      },
+      {
+        "model": "d3-mini",
+        "method": "Zero-shot hosted \u00b7 pairwise",
+        "score": 0.5,
+        "secondary": 29,
+        "runs": 1
+      },
       {
         "model": "Word Dice",
         "method": "Lexical \u00b7 <=14 false links",
@@ -1101,6 +1129,104 @@
         "method": "Cosine \u00b7 <=14 false links",
         "score": 0.0882,
         "secondary": 14,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Supersession",
+    "name": "SGD \u00b7 500 raw corrections",
+    "scope": "Held-out test",
+    "date": "2026-12-15",
+    "cases": 500,
+    "metric": "Exact target",
+    "secondary": "False links",
+    "description": "Identify which of five earlier user messages a raw conversational correction updates across 500 unseen Schema-Guided Dialogue turns, and reject all four distractors when absent.",
+    "notes": "First 500 of 1,182 qualifying single-field corrections from Google Schema-Guided Dialogue (excludes 682 remaining turns; 2,500 pairwise calls per model; zero overlap with the 900 synthetic training pairs). Zils adapter vs. Opus 5.5 exact match is inconclusive (385 vs. 397, p = 0.276); Zils made significantly fewer false links when the target was absent (32 vs. 56, two-sided exact McNemar p = 0.00072) at ~$0.023 vs. $2.782 gateway inference cost (~120x lower, excluding training). Under a latest-positive link policy, escalating zero- or multi-link Zils outputs to Opus (111/500 writes) reached 461/500 vs. Opus 437/500 and Zils 407/500.",
+    "source": "Google Schema-Guided Dialogue (fresh-500) \u00b7 Zils December 2026",
+    "rows": [
+      {
+        "model": "Opus 5.5",
+        "method": "Zero-shot \u00b7 effort low",
+        "score": 0.794,
+        "secondary": 56,
+        "runs": 1
+      },
+      {
+        "model": "Zils d3-mini",
+        "method": "Raw-chat adapter \u00b7 pairwise",
+        "score": 0.77,
+        "secondary": 32,
+        "runs": 1
+      },
+      {
+        "model": "d3-mini",
+        "method": "Zero-shot hosted \u00b7 default",
+        "score": 0.656,
+        "secondary": 122,
+        "runs": 1
+      },
+      {
+        "model": "d3-mini",
+        "method": "Zero-shot hosted \u00b7 frozen cutoff",
+        "score": 0.57,
+        "secondary": 17,
+        "runs": 1
+      },
+      {
+        "model": "Haiku 5.5",
+        "method": "Zero-shot \u00b7 tool",
+        "score": 0.554,
+        "secondary": 68,
+        "runs": 1
+      }
+    ]
+  },
+  {
+    "track": "Supersession",
+    "name": "LongMemEval-S \u00b7 frontier reader",
+    "scope": "Held-out test",
+    "date": "2026-12-17",
+    "cases": 54,
+    "metric": "QA accuracy",
+    "secondary": "Memory tokens",
+    "description": "Read-time boundary test: compare full 47-session history, fast hybrid search (E5+BM25) and read-time Zils pruning in front of a frontier reader (gpt-6.3-astra).",
+    "notes": "54 current-fact knowledge-update tasks from longmemeval_s_cleaned.json (~47.5 sessions / ~242 user turns each; excludes 24/78 previous, comparison and non-unique turn items). Memory tokens shows estimated context tokens sent to the reader. Supersession alone pruned 46/51 stale turns with 0/54 false removals of current turns (53/54 recall), but hard deletion dropped 2 incremental-update answers vs. rag_top6 (48 vs. 50, p = 0.50). Keep + Supersession top-1 dropped recall to 39/54 (42/54 raw, 43/54 audited). Shows Supersession belongs at write time (non-destructive linking), not destructive read-time pruning over frontier models.",
+    "source": "LongMemEval-S \u00b7 Zils December 2026 frontier ablation",
+    "rows": [
+      {
+        "model": "gpt-6.3-astra",
+        "method": "E5+BM25 top-12 (no Zils)",
+        "score": 0.9444,
+        "secondary": 1043,
+        "runs": 1
+      },
+      {
+        "model": "gpt-6.3-astra",
+        "method": "E5+BM25 top-6 (no Zils)",
+        "score": 0.9259,
+        "secondary": 488,
+        "runs": 1
+      },
+      {
+        "model": "gpt-6.3-astra",
+        "method": "Full user history (~242 turns)",
+        "score": 0.9074,
+        "secondary": 17416,
+        "runs": 1
+      },
+      {
+        "model": "gpt-6.3-astra",
+        "method": "E5+BM25 top-6 + Zils Supersession",
+        "score": 0.8889,
+        "secondary": 397,
+        "runs": 1
+      },
+      {
+        "model": "gpt-6.3-astra",
+        "method": "E5+BM25 top-12 + Keep + Supersession",
+        "score": 0.7778,
+        "secondary": 82,
         "runs": 1
       }
     ]

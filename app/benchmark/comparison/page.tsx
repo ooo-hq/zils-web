@@ -129,11 +129,47 @@ export default function Comparison() {
               r.unseenReplace + ' / ' + supersession.unseenCases + ' (' + pct(r.unseenReplace!, supersession.unseenCases) + ')',
               r.unseenFalseReplace + ' / ' + supersession.unseenCases,
             ])} />
-          <p className={s.note}>Estimated inference spend per 1,000 five-record decisions uses $0.06/M billable Zils tokens (excluding the one-time $2.01 training fee), $4/$5/$0.20/$20 per 1M for Opus 5.5, and $1/$1.25/$0.10/$5 per 1M for Haiku 5.5. Zils scored five pairs sequentially at 198 ms/pair; Haiku and Opus scored all five records in one call (792 ms and 1,456 ms median). On raw multi-topic chat turns (LongMemEval, {supersession.rawChatBoundary.cases} cases), zero-shot Zils dropped to {supersession.rawChatBoundary.zilsExact}/{supersession.rawChatBoundary.cases} exact ({supersession.rawChatBoundary.zilsFalseLinks} false links): extract atomic facts upstream before running Supersession.</p>
+          <p className={s.note}>Estimated inference spend per 1,000 five-record atomic decisions uses $0.06/M billable Zils tokens (excluding the one-time $2.01 training fee), $4/$5/$0.20/$20 per 1M for Opus 5.5, and $1/$1.25/$0.10/$5 per 1M for Haiku 5.5. Zils scored five pairs sequentially at 198 ms/pair; Haiku and Opus scored all five records in one call (792 ms and 1,456 ms median).</p>
+
+          <Table title={`Raw chat · ${supersession.rawChatSgd.cases} unseen Schema-Guided Dialogue corrections (excludes ${supersession.rawChatSgd.excludedCandidates} remaining turns)`}
+            columns={['Model and setup', 'Exact only', 'Target found', 'Absent false links ↓', 'Est. $ / 1,000 writes', 'Median ms']}
+            rows={supersession.rawChatSgd.rows.map(r => [
+              r.name,
+              `${r.exact} / ${supersession.rawChatSgd.cases} (${pct(r.exact, supersession.rawChatSgd.cases)})`,
+              `${r.found} / ${supersession.rawChatSgd.cases}`,
+              `${r.absentFalseLinks} / ${supersession.rawChatSgd.cases}`,
+              '$' + r.usdPer1000.toFixed(3),
+              r.medianMs == null ? '—' : ms(r.medianMs),
+            ])} />
+          <p>On raw unextracted user messages, a LoRA trained on {supersession.rawChatSgd.trainingPairs} synthetic chat pairs lifted Zils from {supersession.rawChatSgd.rows[2].exact}/500 (zero-shot default) to {supersession.rawChatSgd.rows[1].exact}/500 exact — within 2.4 points of Opus 5.5 ({supersession.rawChatSgd.rows[0].exact}/500, paired p = 0.276, inconclusive), 21.6 points ahead of Haiku 5.5 ({supersession.rawChatSgd.rows[4].exact}/500), and with significantly fewer false links when the target was absent ({supersession.rawChatSgd.rows[1].absentFalseLinks} vs. {supersession.rawChatSgd.rows[0].absentFalseLinks}, p = 0.00072) at ~118× lower estimated inference cost. Under a latest-positive link rule, escalating zero- or multi-link Zils writes to Opus ({supersession.rawChatSgd.hybridLatestPositive.escalated}/500 writes) beat Opus alone ({supersession.rawChatSgd.hybridLatestPositive.hybridCorrect} vs. {supersession.rawChatSgd.hybridLatestPositive.opusCorrect} correct links; Zils alone {supersession.rawChatSgd.hybridLatestPositive.zilsCorrect}) at ${supersession.rawChatSgd.hybridLatestPositive.usdPer1000.toFixed(2)}/1,000 writes and {ms(supersession.rawChatSgd.hybridLatestPositive.medianMs)} ms median.</p>
+
+          <Table title={`Raw chat · LongMemEval (${supersession.rawChatLongMemEval.cases} updates · ${supersession.rawChatLongMemEval.distinctCases} distinct, excludes ${supersession.rawChatLongMemEval.excludedCases} without unique turns)`}
+            columns={['Model and setup', 'Exact / 68 (distinct / 66)', 'Target found', 'Absent false links ↓', 'Est. $ / 1,000 writes', 'Median ms']}
+            rows={supersession.rawChatLongMemEval.rows.map(r => [
+              r.name,
+              `${r.exact} / 68 (${r.exactDistinct} / 66)`,
+              `${r.found} / 68`,
+              `${r.absentFalseLinks} / 68 (${r.absentFalseDistinct} / 66)`,
+              '$' + r.usdPer1000.toFixed(3),
+              r.medianMs == null ? '—' : ms(r.medianMs),
+            ])} />
+          <p>The same raw-chat adapter overturned our earlier zero-shot boundary ({supersession.rawChatBoundary.zilsExact}/68 exact on local v2), matching Opus 5.5 on LongMemEval raw turns (42/68 exact; 42/66 vs. 41/66 distinct) with fewer false links (14 vs. 20; 13 vs. 19 distinct) at ~90× lower cost and ~9× faster median write latency. Escalating ambiguous Zils writes to Opus ({supersession.rawChatLongMemEval.hybridLatestPositive.escalated}/66 writes) again beat Opus alone under the latest-positive link rule ({supersession.rawChatLongMemEval.hybridLatestPositive.hybridCorrect}/66 vs. {supersession.rawChatLongMemEval.hybridLatestPositive.opusCorrect}/66; Zils alone {supersession.rawChatLongMemEval.hybridLatestPositive.zilsCorrect}/66).</p>
+
+          <Table title={`Frontier-reader boundary · LongMemEval-S (${supersession.frontierBoundary.longMemEvalS.cases} current-fact 47-session tasks, excludes ${supersession.frontierBoundary.longMemEvalS.excluded})`}
+            columns={['Memory strategy fed to gpt-6.3-astra', 'Retrieval hit', 'Frontier QA', 'Est. memory tokens', 'Local med ms', 'Frontier med ms']}
+            rows={supersession.frontierBoundary.longMemEvalS.rows.map(r => [
+              r.name,
+              `${r.retrievalHit} / 54`,
+              `${r.qaCorrect} / 54 (${pct(r.qaCorrect, 54)})`,
+              number(r.estMemoryTokens),
+              r.localMs === 0 ? '0' : r.localMs < 10 ? r.localMs.toFixed(1) : ms(r.localMs),
+              ms(r.frontierMs),
+            ])} />
+          <p className={s.note}>Measured 17 December 2026 with {supersession.frontierBoundary.reader}. Supersession alone pruned {supersession.frontierBoundary.longMemEvalS.stalePruned}/{supersession.frontierBoundary.longMemEvalS.staleEligible} stale turns with {supersession.frontierBoundary.longMemEvalS.currentWronglyPruned}/54 false removals of current turns, while hard-deleting baseline turns broke two incremental updates (e.g., 35 coins + 3 more = 38) vs. unpruned top-6 hybrid search (48 vs. 50, p = 0.50). On StateMemBench ({supersession.frontierBoundary.stateMemBench.cases} official wrapper probes, excluding {supersession.frontierBoundary.stateMemBench.excluded}), full-transcript frontier reading scored {supersession.frontierBoundary.stateMemBench.rows[0].gold}/60 (3 drift) vs. {supersession.frontierBoundary.stateMemBench.rows[1].gold}/60 for E5+BM25 top-12 and {supersession.frontierBoundary.stateMemBench.rows[2].gold}/60 for top-6 + personal-chat Supersession. Takeaway: Supersession is a write-time belief-revision primitive (replacing expensive LLM memory maintenance with non-destructive links), not a destructive read-time filter in front of frontier readers, and standing rules/budgets require domain-specific adapter training.</p>
         </section>
 
         <section id="methods">
-          <h2>Methodology <span>14 December 2026</span></h2>
+          <h2>Methodology <span>17 December 2026</span></h2>
           <p>Choice uses archived predictions on the full Banking77 test split. Each trained model in the November comparison used 2,400 training messages. The dataset and GPT supervision groups used different training partitions. GPT received a zero-shot enum question. Coverage uses the lowest confidence cutoff reaching 99% calibration accuracy including all ties. GPT returned no confidence score.</p>
           <p>The December study compared the average of three trained d3-mini runs with one Opus 5.5 run given 20 examples. Per-task 95% intervals use 5,000 paired bootstrap samples by group. They do not adjust for multiple comparisons. A difference spanning zero is inconclusive.</p>
           <p>Estimated inference cost divides spend on all test requests by correct decisions. The scenario uses $0.06 per million billable Zils tokens and $2 input / $10 output per million GPT tokens. These assumptions reproduce the archived rounded costs. They are not verified invoices or current quotes. The fallback simulation charges for all Zils calls plus the GPT requests below threshold.</p>
