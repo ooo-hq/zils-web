@@ -133,3 +133,67 @@ test('usage totals preserve large counts and tiny charges, reject malformed valu
     await assert.rejects(api({ ...usage, ...patch }).summary(), /unexpected response/);
   }
 });
+
+test('503 distinguishes temporarily unavailable billing summaries from unconfigured checkout', async () => {
+  const api = billingApi('https://api.example', async () => 'session', async () => response({ error: 'private' }, 503));
+  await assert.rejects(
+    api.summary(),
+    error => error instanceof BillingError && error.status === 503 && /temporarily unavailable/i.test(error.message) && !/top-ups/i.test(error.message),
+  );
+  await assert.rejects(
+    api.checkout(500, id),
+    error => error instanceof BillingError && error.status === 503 && /not configured/i.test(error.message),
+  );
+});
+
+test('concurrent summary requests share one in-flight fetch without caching settled results or cross-aborting siblings', async () => {
+  const seenTokens = [];
+  const releases = [];
+  let aborted = 0;
+  const request = async (_url, options) => {
+    seenTokens.push(options.headers.Authorization);
+    options.signal.addEventListener('abort', () => { aborted += 1; }, { once: true });
+    await new Promise(resolve => { releases.push(resolve); });
+    if (options.signal.aborted) throw new Error('aborted');
+    return response(summary);
+  };
+  const first = billingApi('https://api.example', async () => 'session-a', request);
+  const second = billingApi('https://api.example', async () => 'session-a', request);
+  const otherToken = billingApi('https://api.example', async () => 'session-b', request);
+
+  const ctrlA = new AbortController();
+  const ctrlB = new AbortController();
+  const pendingA = first.summary(ctrlA.signal);
+  const pendingB = second.summary(ctrlB.signal);
+  const pendingOther = otherToken.summary();
+
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(seenTokens, ['Bearer session-a', 'Bearer session-b']);
+
+  // Aborting one concurrent caller must not abort the shared request for the remaining sibling.
+  ctrlA.abort();
+  await assert.rejects(pendingA, error => error instanceof BillingError && error.status === 0);
+  assert.equal(aborted, 0);
+
+  releases.splice(0).forEach(fn => fn());
+  assert.deepEqual(await pendingB, summary);
+  assert.deepEqual(await pendingOther, summary);
+  assert.equal(seenTokens.length, 2);
+
+  // After settling, a subsequent refresh must issue a fresh network request.
+  const next = first.summary();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(seenTokens.length, 3);
+  releases.splice(0).forEach(fn => fn());
+  assert.deepEqual(await next, summary);
+
+  // Aborting the sole remaining caller aborts the underlying fetch.
+  const ctrlSolo = new AbortController();
+  const solo = first.summary(ctrlSolo.signal);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(seenTokens.length, 4);
+  ctrlSolo.abort();
+  await assert.rejects(solo, error => error instanceof BillingError && error.status === 0);
+  assert.equal(aborted, 1);
+  releases.splice(0).forEach(fn => fn());
+});
