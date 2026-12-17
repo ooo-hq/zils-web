@@ -18,10 +18,12 @@ import {
 } from '@/lib/shorting';
 import type { Feed } from '@/lib/shorting-ledger';
 import type { LiveScoreResult } from '@/lib/shorting-server';
+import { StreamingBoard, v4Archive } from './streaming-board';
+import { matchedRows, type Stream } from '@/lib/shorting-streaming';
 import { MarketBoard } from './market-board';
 import s from './shorting.module.css';
 
-type Mode = 'markets' | 'live' | 'replay' | 'history';
+type Mode = 'markets' | 'live' | 'replay' | 'history' | 'streaming';
 type SortKey = 'squeeze_desc' | 'squeeze_asc' | 'drop_desc' | 'tao_desc';
 type DetailTab = 'simulator' | 'inputs';
 
@@ -42,8 +44,9 @@ const TIER_LABEL = {
 
 const archiveRoot = 'https://github.com/ooo-hq/zils-web/blob/shorting-data';
 
-function TrackRecord({ feed }: { feed: Feed | null | undefined }) {
+function TrackRecord({ feed, stream }: { feed?: Feed | null; stream?: Stream | null }) {
   if (!feed) return <p role="status">{feed === null ? 'Forecast history unavailable. Try again later.' : 'Loading forecasts…'}</p>;
+  const v4Rounds = new Map(stream?.rounds.map(r => [r.block, r]));
   const models = {
     v3: 'V3', v3Box: 'V3 Box', challenger: 'Swing V2', custom: 'Radar V1',
     box: 'V1 Box', stock: 'Stock Zils', turnover: 'Turnover',
@@ -60,13 +63,16 @@ function TrackRecord({ feed }: { feed: Feed | null | undefined }) {
         <table className={`${design.dataTable} ${s.table}`}>
           <thead>
             <tr>
-              <th>Forecast (UTC)</th><th>Scored / skipped</th><th>Settlement block</th>
+              <th>Forecast (UTC)</th><th>Scored / skipped</th><th>Settlement block</th><th>Streaming V4</th>
               {Object.values(models).map(label => <th key={label}>{label}</th>)}
               <th>Voids</th>
             </tr>
           </thead>
           <tbody>
-            {feed.rounds.map(round => (
+            {feed.rounds.map(round => {
+              const v4 = v4Rounds.get(round.block);
+              const version = v4 && v4.date === round.date ? v4 : undefined;
+              return (
               <tr key={round.date}>
                 <td>
                   <a href={`${archiveRoot}/${round.date}.json`}>{round.date}</a>
@@ -80,6 +86,16 @@ function TrackRecord({ feed }: { feed: Feed | null | undefined }) {
                 <td>{round.scores
                   ? <a href={`${archiveRoot}/${round.date}.settled.json`}>{round.target.toLocaleString('en-US')} · Settled</a>
                   : `${round.target.toLocaleString('en-US')} · Pending`}</td>
+                <td>
+                  {version ? <>
+                    <a href={`${v4Archive}/${round.date}.json`}>Step {version.version}</a>
+                    {version.backfill && ' · Backfill'}
+                    {version.score && round.scores ? <>
+                      <div>{version.score.hits} / {version.score.evaluated}</div>
+                      {version.score.brier != null && <div>Brier {version.score.brier.toFixed(4)}</div>}
+                    </> : <div>Pending</div>}
+                  </> : '—'}
+                </td>
                 {Object.keys(models).map(name => {
                   const score = round.scores?.find(item => item.name === name);
                   return (
@@ -91,7 +107,7 @@ function TrackRecord({ feed }: { feed: Feed | null | undefined }) {
                 })}
                 <td>{round.scores ? round.voids : '—'}</td>
               </tr>
-            ))}
+            );})}
           </tbody>
         </table>
       </div>
@@ -99,6 +115,7 @@ function TrackRecord({ feed }: { feed: Feed | null | undefined }) {
         Cells show hits / evaluated picks. The two-class Brier score covers all eligible pools with known outcomes.
         Lower is better. V3 averages Swing V2 with Radar V1’s combined drop and squeeze probability.
         V3 Box uses the outer return bands from V1 instead. Both use equal weights.
+        Streaming V4 uses the same move rule as V1. Backfills use saved inputs and are excluded from live accuracy.
         Turnover ranks by weekly trading volume divided by pool depth.
         The launch snapshot predates daily collection. Manual rescoring never changes recorded picks.
       </p>
@@ -109,13 +126,16 @@ function TrackRecord({ feed }: { feed: Feed | null | undefined }) {
 export function ShortingShowcase({
   data,
   liveApiConfigured,
+  streaming,
 }: {
+  streaming: boolean;
   data: ShowcaseData;
   liveApiConfigured: boolean;
 }) {
   const [feed, setFeed] = useState<Feed | null>();
   const published = feed?.latest.rows ?? data.live_subnets;
-  const [mode, setMode] = useState<Mode>('markets');
+  const [mode, setMode] = useState<Mode>(streaming ? 'streaming' : 'markets');
+  const [stream, setStream] = useState<Stream | null>();
   const [detailTab, setDetailTab] = useState<DetailTab>('simulator');
   const [showStock, setShowStock] = useState(false);
   const [query, setQuery] = useState('');
@@ -152,6 +172,13 @@ export function ShortingShowcase({
   useEffect(() => {
     const controller = new AbortController();
     function update() {
+      fetch('/api/shorting/streaming', { signal: controller.signal })
+        .then(async res => {
+          if (!res.ok) throw Error();
+          const body = await res.json();
+          if (!controller.signal.aborted) setStream(body);
+        })
+        .catch(() => { if (!controller.signal.aborted) setStream(null); });
       fetch('/api/shorting/history', { signal: controller.signal })
         .then(async res => {
           if (!res.ok) throw Error();
@@ -181,6 +208,12 @@ export function ShortingShowcase({
   function handleSelectMode(nextMode: Mode) {
     setMainnetMarketState(null);
     setMode(nextMode);
+    if (nextMode === 'streaming' || mode === 'streaming') {
+      const url = new URL(window.location.href);
+      if (nextMode === 'streaming') url.searchParams.set('view', 'streaming');
+      else url.searchParams.delete('view');
+      window.history.replaceState(window.history.state, '', url);
+    }
     setScoreError(null);
     if (nextMode !== 'replay' || replayRows !== null || replayLoading) return;
     setReplayLoading(true);
@@ -327,6 +360,13 @@ export function ShortingShowcase({
     });
   }
 
+  function openSubnet(id: number) {
+    setSelectedLiveNetuid(id);
+    setQuery('');
+    setDetailTab('simulator');
+    handleSelectMode('live');
+  }
+
   const cutoffs = data.meta.risk_cutoffs;
   const activeTier = activeItem ? classifyRiskTier(activeItem.custom.p_squeeze10, cutoffs) : 'elevated';
   const whyTags = activeItem ? buildWhyTags(activeItem.features).slice(0, 3) : [];
@@ -363,6 +403,8 @@ export function ShortingShowcase({
     }
   }'`;
 
+  const v4 = mode === 'live' && !liveOverride && feed && stream
+    ? matchedRows(stream, feed.latest)?.find(r => r.id === activeNetuid) : null;
   const swing = mode === 'live' && !liveOverride
     ? feed?.latest.rows.find(row => row.netuid === activeNetuid)?.challenger : null;
   const blends = swing && activeLive ? swingBlends(activeLive.custom, swing.probability) : null;
@@ -406,6 +448,10 @@ export function ShortingShowcase({
             >
               Mainnet ({published.length})
             </button>
+            <button type="button" role="tab" className={`${design.anchorLink} ${s.modeTab}`} aria-selected={mode === 'streaming'}
+              data-active={mode === 'streaming'} onClick={() => handleSelectMode('streaming')}>
+              Streaming V4
+            </button>
             <button
               type="button"
               role="tab"
@@ -440,13 +486,10 @@ export function ShortingShowcase({
         </div>
 
         {mode === 'markets' ? (
-          <MarketBoard forecast={feed?.latest} amount={notionalTao} onAmount={setNotionalTao} onOpen={id => {
-            setSelectedLiveNetuid(id);
-            setQuery('');
-            setDetailTab('simulator');
-            handleSelectMode('live');
-          }} />
-        ) : mode === 'history' ? <TrackRecord feed={feed} /> : (
+          <MarketBoard forecast={feed?.latest} amount={notionalTao} onAmount={setNotionalTao} onOpen={openSubnet} />
+        ) : mode === 'streaming' ? (
+          <StreamingBoard stream={stream} feed={feed} onOpen={openSubnet} onHistory={() => handleSelectMode('history')} />
+        ) : mode === 'history' ? <TrackRecord feed={feed} stream={stream} /> : (
         <div className={s.workbench}>
           <aside className={s.rail} aria-label="Subnet list">
             <div className={s.railControls}>
@@ -571,6 +614,10 @@ export function ShortingShowcase({
                   {activeItem.features.tao_in < 1000 && ' · Below the 1,000 TAO evaluation threshold'}
                 </p>
               )}
+              {v4 && <p className={s.inlineNote}>
+                Streaming V4 · {fmtPct(v4.move * 100)} move · {fmtPct(v4.drop * 100)} drop · {fmtPct(v4.squeeze * 100)} squeeze
+                {stream?.latest.backfill && ' · Backfill'}
+              </p>}
               {liveOverride && (
                 <p role="status" className={s.inlineNote}>
                   Scored {new Date(liveOverride.scored_at).toUTCString()} · {liveOverride.cached ? 'Cached result' : 'Mainnet inputs'} · TaoStats splits unavailable

@@ -22,13 +22,14 @@ export const metadata: Metadata = {
   },
 };
 
-export default function ShortingPage() {
+export default async function ShortingPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+  const streaming = (await searchParams).view === 'streaming';
   const data = showcaseSchema.parse(rawShowcase);
   const liveApiConfigured = shortingLiveConfig().configured;
 
   return (
     <RedesignShell>
-      <ShortingShowcase data={data} liveApiConfigured={liveApiConfigured} />
+      <ShortingShowcase data={data} streaming={streaming} liveApiConfigured={liveApiConfigured} />
     </RedesignShell>
   );
 }
