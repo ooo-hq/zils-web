@@ -94,6 +94,7 @@ export function RedesignShell({
               <h2>Product</h2>
               <ul>
                 <li><Link href="/product">Overview</Link></li>
+                <li><Link href="/#primitives">Zils Primitives</Link></li>
                 <li><Link href="/product#fit">Zils Fit</Link></li>
                 <li><Link href="/product#gateway">Learning Gateway</Link></li>
                 <li><Link href="/pricing">Pricing</Link></li>

@@ -7,6 +7,7 @@ import { docsUrl } from '@/lib/shared';
 import { RedesignShell } from '@/components/redesign/shell';
 import { FitSpecimen } from '@/components/redesign/fit-specimen';
 import { HandoffLedger } from '@/components/redesign/handoff-ledger';
+import { PrimitivesShowcase } from '@/components/redesign/primitives-showcase';
 import { WorkflowCalculator } from '@/components/redesign/workflow-calculator';
 import { PrimitiveGlyph, type PrimitiveGlyphId } from '@/components/redesign/diagrams';
 import s from '@/components/redesign/redesign.module.css';
@@ -208,6 +209,21 @@ export default function HomePage() {
             </a>
           ))}
         </div>
+      </section>
+
+      <section id="primitives" className={s.sectionMajor} aria-labelledby="zils-primitives-heading">
+        <div className={s.benchHead}>
+          <div>
+            <h2 id="zils-primitives-heading">Zils Primitives. Your LLM shouldn’t be your agent’s traffic cop.</h2>
+            <p>
+              Fast, calibrated micro-decisions that keep your agent’s memory clean, gate risky actions before they fire, and upgrade from zero-shot to a private adapter trained on your own failures without changing a line of code.
+            </p>
+          </div>
+          <a href={`${docsUrl}/sdks/primitives`} className={s.textLink}>
+            Read Zils Primitives docs <ArrowUpRight size={16} aria-hidden="true" />
+          </a>
+        </div>
+        <PrimitivesShowcase />
       </section>
 
       <section className={s.sectionMajor} aria-labelledby="privacy-heading">
