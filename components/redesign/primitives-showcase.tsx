@@ -44,7 +44,7 @@ const PRIMITIVES: PrimitiveSpec[] = [
     name: 'Approve',
     fnTs: 'approve()',
     fnPy: 'approve()',
-    versionTag: '0.4.31 (main)',
+    versionTag: 'v0.4.31',
     tagline: 'Pre-execution tool gate',
     icon: ShieldCheck,
     tsCode: `import { ZilsClient, approve } from '@zils/sdk';
@@ -85,7 +85,7 @@ with ZilsClient() as client:
     name: 'Verify',
     fnTs: 'verify()',
     fnPy: 'verify()',
-    versionTag: '0.4.31 (main)',
+    versionTag: 'v0.4.31',
     tagline: 'Claim vs evidence check',
     icon: BadgeCheck,
     tsCode: `import { ZilsClient, verify } from '@zils/sdk';
@@ -126,7 +126,7 @@ with ZilsClient() as client:
     name: 'Commit',
     fnTs: 'commit()',
     fnPy: 'commit()',
-    versionTag: 'v0.4.30',
+    versionTag: 'v0.4.31',
     tagline: 'Write-time memory gate',
     icon: BookmarkCheck,
     tsCode: `import { ZilsClient, commit } from '@zils/sdk';
@@ -165,7 +165,7 @@ with ZilsClient() as client:
     name: 'Supersession',
     fnTs: 'supersession()',
     fnPy: 'supersession()',
-    versionTag: 'v0.4.30',
+    versionTag: 'v0.4.31',
     tagline: 'Atomic belief updates',
     icon: Replace,
     tsCode: `import { ZilsClient, supersession } from '@zils/sdk';
@@ -208,7 +208,7 @@ with ZilsClient() as client:
     name: 'Clarify',
     fnTs: 'clarify()',
     fnPy: 'clarify()',
-    versionTag: 'v0.4.30',
+    versionTag: 'v0.4.31',
     tagline: 'Act-vs-ask safety gate',
     icon: ShieldAlert,
     tsCode: `import { ZilsClient, clarify } from '@zils/sdk';
@@ -247,7 +247,7 @@ with ZilsClient() as client:
     name: 'First Error',
     fnTs: 'firstError()',
     fnPy: 'first_error()',
-    versionTag: 'v0.4.30',
+    versionTag: 'v0.4.31',
     tagline: 'Root-cause step finder',
     icon: Crosshair,
     tsCode: `import { ZilsClient, firstError } from '@zils/sdk';
@@ -294,7 +294,7 @@ with ZilsClient() as client:
     name: 'Keep',
     fnTs: 'keep()',
     fnPy: 'keep()',
-    versionTag: 'v0.4.30',
+    versionTag: 'v0.4.31',
     tagline: 'Selective excerpt retention',
     icon: ListFilter,
     tsCode: `import { ZilsClient, keep } from '@zils/sdk';
@@ -434,7 +434,7 @@ export function PrimitivesShowcase() {
             <code>
               {lang === 'ts'
                 ? 'npm install @zils/sdk'
-                : 'pip install "zils-sdk @ https://github.com/ooo-hq/zils-sdk/releases/download/v0.4.30/zils_sdk-0.4.30-py3-none-any.whl"'}
+                : 'pip install "zils-sdk @ https://github.com/ooo-hq/zils-sdk/releases/download/v0.4.31/zils_sdk-0.4.31-py3-none-any.whl"'}
             </code>
           </div>
         </div>
