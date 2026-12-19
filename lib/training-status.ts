@@ -20,7 +20,9 @@ export function trainingProgress(job: Job): Progress {
   const workflow = job.workflow?.state;
   if (job.status === 'awaiting_approval') {
     if (workflow === 'waiting_capacity') return { ...progress.awaiting_approval, label: 'Waiting for capacity', title: 'Waiting for training capacity.', detail: 'Your examples passed the checks and are saved. The training GPU is currently in use.', next: 'Training will start automatically when capacity is available. No need to resubmit.' };
-    if (workflow === 'waiting_worker') return { ...progress.awaiting_approval, title: 'Waiting for a training worker.', detail: 'Your examples are ready. An approved worker will pick up this run when it is available.', next: 'No need to resubmit. This page updates automatically.' };
+    // The service says why a run waits (e.g. no worker's qualification is current); shown when plain and short.
+    const reason = job.workflow?.message;
+    if (workflow === 'waiting_worker') return { ...progress.awaiting_approval, title: 'Waiting for a training worker.', detail: reason && reason.length <= 300 ? reason : 'Your examples are ready. An approved worker will pick up this run when it is available.', next: 'No need to resubmit. This page updates automatically.' };
     if (workflow === 'needs_review') return { ...progress.awaiting_approval, label: 'Needs review', title: 'Zils needs to review this run.', detail: 'The run needs an operator check before it can be assigned safely.', next: 'Your examples are saved. Zils needs to resolve this before training can start.' };
   }
   if (job.status !== 'completed' || !job.result) return progress[job.status];
