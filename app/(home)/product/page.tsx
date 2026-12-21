@@ -176,6 +176,37 @@ export default function ProductPage() {
           ))}
         </div>
 
+        <div style={{ marginTop: 32 }} className={s.compareGrid}>
+          <div className={s.compareCol}>
+            <h3>Hosted default agent gates (live in v0.4.33)</h3>
+            <ul>
+              <li>
+                <strong><code>approve()</code> &amp; <code>guardTool()</code>.</strong> Routes by default to hosted <code>zils-approve</code> (227 ms warm median; 98.6% ToolSafe unseen). Run deterministic ACLs first via <code>policy</code>, and train a private adapter for domain-specific OOD tool schemas.
+              </li>
+              <li>
+                <strong><code>verify()</code> &amp; <code>guardOutput()</code>.</strong> Routes by default to hosted <code>zils-verify</code> (234 ms warm median; 83.3% on RAGTruth slice vs 70.7% zero-shot Jev 1.16) to catch unsupported claims before replying.
+              </li>
+              <li>
+                <strong><code>commit()</code> (binary write gate).</strong> Routes by default to hosted <code>zils-commit</code> (181 ms warm median; 94.1% on StateMemBench Set A vs 28.0% zero-shot Jev 1.16) to filter durable rules from chatter before writing to your store.
+              </li>
+            </ul>
+          </div>
+          <div className={`${s.compareCol} ${s.compareColMuted}`}>
+            <h3>Composable &amp; custom-trained primitives</h3>
+            <ul>
+              <li>
+                <strong><code>supersession()</code> &amp; <code>keep()</code>.</strong> Run on your client default (<code>zils-shared</code>) to resolve temporary overrides against stored records or prune 2–64 context blocks.
+              </li>
+              <li>
+                <strong><code>clarify()</code> &amp; experimental <code>firstError()</code>.</strong> Start zero-shot on <code>zils-shared</code>; swap in a private LoRA via <code>model</code> once you log real confirmation or failure cases.
+              </li>
+              <li>
+                <strong>One pricing surface.</strong> Hosted default gates, stock models, and your private adapters all bill at $0.04 / 1M logical input tokens with $0 warm-hosting fee. <Link href="/#primitives" className={s.textLink}>Inspect live traces</Link>
+              </li>
+            </ul>
+          </div>
+        </div>
+
         <div style={{ marginTop: 32 }} className={s.integrationGrid}>
           <div className={s.integrationCard}>
             <h3>Langfuse custom evaluator</h3>

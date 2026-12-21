@@ -367,6 +367,7 @@
 
 .tabs {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
@@ -2993,27 +2994,88 @@
   }
 }
 
-/* Zils Primitives Showcase */
+.heroTextLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 4px;
+  padding: 6px 2px;
+}
+.heroTextLink:hover {
+  color: var(--zils);
+  text-decoration-color: var(--zils);
+}
+
+.stepGridTight {
+  margin-bottom: 36px;
+}
+
+.ledgerSpacer {
+  margin-top: 8px;
+}
+
+.apiTypesBlock {
+  margin-top: 40px;
+}
+
+.apiTypesHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 28px;
+  margin-bottom: 20px;
+}
+
+.apiTypesHead h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.apiTypesHead p {
+  margin: 6px 0 0;
+  font-size: 14.5px;
+  color: var(--slate);
+  max-width: 62ch;
+}
+
+.benchTop h4 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 620;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+/* Zils Primitives Workflow Showcase */
 .primitivesWrap {
   display: flex;
   flex-direction: column;
 }
 
-.primitiveTabs {
+.workflowTabs {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   border: 1px solid var(--ink);
   border-bottom: 0;
 }
 
-.primitiveTab {
+.workflowTab {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
-  padding: 14px 12px 13px;
+  gap: 6px;
+  padding: 20px 22px;
   border: 0;
-  border-right: 1px solid var(--rule);
+  border-right: 1px solid var(--ink);
   border-bottom: 1px solid var(--ink);
   background: var(--paper);
   color: var(--ink);
@@ -3023,58 +3085,148 @@
   transition: background-color 140ms ease;
 }
 
-.primitiveTab:last-child {
+.workflowTab:last-child {
   border-right: 0;
 }
 
-.primitiveTab:hover {
+.workflowTab:hover {
   background: var(--ledger);
 }
 
-.primitiveTabActive {
+.workflowTabActive {
   background: var(--ink);
   color: #ffffff;
 }
 
-.primitiveTabActive:hover {
+.workflowTabActive:hover {
   background: var(--ink);
 }
 
-.primitiveTabHead {
+.workflowTabHead {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 15px;
+  gap: 9px;
+  font-size: 17px;
 }
 
-.primitiveTabHead strong {
+.workflowTabHead strong {
   font-weight: 620;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 
-.primitiveTabFn {
+.workflowTabSub {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--slate);
+  max-width: 56ch;
+}
+
+.workflowTabActive .workflowTabSub {
+  color: #d4d4d8;
+}
+
+.workflowTabMeta {
+  margin-top: 2px;
   font-family: var(--mono);
   font-size: 11.5px;
   color: var(--zils);
 }
 
-.primitiveTabActive .primitiveTabFn {
+.workflowTabActive .workflowTabMeta {
   color: #c7d2fe;
 }
 
-.primitiveTabSub {
-  font-size: 12.5px;
-  color: var(--slate);
-  line-height: 1.35;
+.traceStrip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-left: 1px solid var(--ink);
+  border-right: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+  background: var(--ledger);
 }
 
-.primitiveTabActive .primitiveTabSub {
-  color: #d4d4d8;
+.traceTab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 13px 15px;
+  border: 0;
+  border-right: 1px solid var(--rule);
+  background: var(--ledger);
+  color: var(--ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: background-color 140ms ease;
+}
+
+.traceTab:last-child {
+  border-right: 0;
+}
+
+.traceTab:hover {
+  background: var(--paper);
+}
+
+.traceTabActive {
+  background: var(--paper);
+  box-shadow: inset 0 -2px 0 var(--zils);
+}
+
+.traceTabTop {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.traceTabStep {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.tracePill {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+
+.tracePillSafe {
+  background: var(--zils-soft);
+  color: var(--zils);
+}
+
+.tracePillFlag {
+  background: var(--flag-soft);
+  color: var(--flag);
+}
+
+.tracePillNeutral {
+  background: #e4e4e7;
+  color: var(--ink);
+}
+
+.traceTabTitle {
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.traceTabFn {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--slate);
 }
 
 .primitiveStage {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
   border: 1px solid var(--ink);
   border-top: 0;
   background: var(--paper);
@@ -3146,42 +3298,191 @@
 .primitiveOutBlock {
   background: var(--paper);
   border-bottom: 1px solid var(--rule);
-  padding: 16px 20px 18px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .primitiveOutHead {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 6px 12px;
-  margin-bottom: 10px;
-  font-size: 12.5px;
+  gap: 8px 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--ink);
 }
 
-.primitiveOutBadge {
+.traceBadge {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 9px;
+}
+
+.traceBadgeSafe {
+  background: var(--zils-soft);
+  color: var(--zils);
+  border: 1px solid #c7d2fe;
+}
+
+.traceBadgeFlag {
+  background: var(--flag-soft);
+  color: var(--flag);
+  border: 1px solid #fdba74;
+}
+
+.traceBadgeNeutral {
+  background: var(--ledger);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+}
+
+/* Calibrated probability gauge */
+.gaugeBox {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 14px;
+  background: var(--ledger);
+  border: 1px solid var(--rule);
+}
+
+.gaugeLabels {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--slate);
+}
+
+.gaugeLabels strong {
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.gaugeTrack {
+  position: relative;
+  height: 10px;
+  background: #e4e4e7;
+  overflow: visible;
+}
+
+.gaugeFill {
+  height: 100%;
+  transition: width 180ms ease;
+}
+
+.gaugeFillSafe {
+  background: var(--zils);
+}
+
+.gaugeFillFlag {
+  background: var(--flag);
+}
+
+.gaugeFillNeutral {
+  background: var(--ink);
+}
+
+.gaugeThreshold {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--ink);
+  transform: translateX(-1px);
+}
+
+.gaugeFoot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
   font-family: var(--mono);
   font-size: 11px;
-  font-weight: 500;
   color: var(--muted);
+}
+
+.structChipRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.structChip {
+  padding: 8px 10px;
+  background: var(--ledger);
+  border: 1px solid var(--rule);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.structChip span {
+  color: var(--muted);
+}
+
+.structChip strong {
+  color: var(--zils);
 }
 
 .primitiveOutCode {
   margin: 0;
+  padding: 12px 14px;
+  background: var(--ledger);
+  border: 1px solid var(--rule);
   font-family: var(--mono);
-  font-size: 12.5px;
+  font-size: 12.25px;
   line-height: 1.55;
-  color: var(--zils);
+  color: var(--ink);
   overflow-x: auto;
 }
 
-.primitiveMeta {
-  padding: 20px;
+.telemetryRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.telemetryRow > div {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 2px;
+  min-width: 0;
+}
+
+.telemetryRow span {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.telemetryRow strong {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.telemetryRow em {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--slate);
+}
+
+.primitiveMeta {
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   flex: 1;
 }
 
@@ -3193,34 +3494,25 @@
 }
 
 .primitiveBench {
-  padding: 14px 16px;
+  padding: 13px 15px;
   background: var(--paper);
   border: 1px solid var(--rule);
   border-left: 3px solid var(--zils);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 
-.primitiveBenchKicker {
-  font-family: var(--mono);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-}
-
-.primitiveBenchVal {
-  font-family: var(--mono);
-  font-size: 16px;
+.primitiveBenchTitle {
+  font-size: 13px;
   font-weight: 600;
   color: var(--ink);
 }
 
 .primitiveBenchScope {
-  margin: 2px 0 0;
+  margin: 0;
   font-size: 13px;
-  line-height: 1.48;
+  line-height: 1.5;
   color: var(--slate);
 }
 
@@ -3232,64 +3524,145 @@
   padding-top: 4px;
 }
 
-.primitiveBenchStrip {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px 24px;
-  padding: 14px 20px;
+/* Strip 3: Specialize any decision on your logs */
+.specializeStrip {
   border: 1px solid var(--ink);
   border-top: 0;
-  background: var(--ledger);
-  font-size: 13.5px;
-  color: var(--slate);
+  background: var(--paper);
 }
 
-.primitiveBenchStripLabel {
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--zils);
-  white-space: nowrap;
-}
-
-.primitiveBenchStripItems {
+.specializeHead {
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--rule);
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
   gap: 8px 24px;
-  line-height: 1.45;
 }
 
-.primitiveBenchStripItems strong {
+.specializeTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
   color: var(--ink);
-  font-weight: 600;
 }
 
-.primitiveBenchStripItems code {
+.specializeHead p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--slate);
+  max-width: 72ch;
+}
+
+.specializeHead code {
   font-family: var(--mono);
   font-size: 12px;
   color: var(--ink);
-  background: var(--paper);
+  background: var(--ledger);
   padding: 1px 5px;
   border: 1px solid var(--rule);
 }
 
+.specializeGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.specializeCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 20px 18px;
+  border-right: 1px solid var(--rule);
+  text-decoration: none;
+  color: inherit;
+  transition: background-color 140ms ease;
+}
+
+.specializeCard:last-child {
+  border-right: 0;
+}
+
+.specializeCard:hover {
+  background: var(--ledger);
+}
+
+.specializeCardTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.specializeCardTop strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.specializeCardTop code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--zils);
+}
+
+.specializeStatus {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.specializeCard p {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--slate);
+}
+
+/* Quiet proof bar */
+.proofFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  padding: 13px 20px;
+  border: 1px solid var(--ink);
+  border-top: 0;
+  background: var(--ledger);
+  font-size: 13px;
+  color: var(--slate);
+}
+
+.proofFoot code {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.proofFootLinks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+
 @media (max-width: 1020px) {
-  .primitiveBenchStrip {
+  .workflowTabs {
     grid-template-columns: 1fr;
-    gap: 10px;
   }
-  .primitiveTabs {
+  .workflowTab {
+    border-right: 0;
+  }
+  .traceStrip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .primitiveTab:nth-child(2n) {
+  .traceTab:nth-child(2n) {
     border-right: 0;
   }
-  .primitiveTab:last-child {
-    grid-column: 1 / -1;
-    border-right: 0;
+  .traceTab:nth-child(n + 3) {
+    border-top: 1px solid var(--rule);
   }
   .primitiveStage {
     grid-template-columns: 1fr;
@@ -3298,21 +3671,41 @@
     border-right: 0;
     border-bottom: 1px solid var(--ink);
   }
+  .specializeGrid {
+    grid-template-columns: 1fr;
+  }
+  .specializeCard {
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .specializeCard:last-child {
+    border-bottom: 0;
+  }
 }
 
 @media (max-width: 640px) {
-  .primitiveTabs {
+  .traceStrip {
     grid-template-columns: 1fr;
   }
-  .primitiveTab {
+  .traceTab {
     border-right: 0;
+    border-top: 1px solid var(--rule);
   }
-  .primitiveTab:last-child {
-    grid-column: auto;
+  .traceTab:first-child {
+    border-top: 0;
   }
+  .telemetryRow,
+  .structChipRow {
+    grid-template-columns: 1fr;
+  }
+  .workflowTab,
   .primitiveCode,
   .primitiveOutBlock,
-  .primitiveMeta {
-    padding: 16px;
+  .primitiveMeta,
+  .specializeHead,
+  .specializeCard,
+  .proofFoot {
+    padding-left: 16px;
+    padding-right: 16px;
   }
 }

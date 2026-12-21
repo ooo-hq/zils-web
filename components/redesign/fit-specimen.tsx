@@ -4,9 +4,15 @@ import { useState } from 'react';
 import { Check, Copy, Terminal } from 'lucide-react';
 import s from './redesign.module.css';
 
-type Mode = 'scan' | 'agent' | 'record';
+type Mode = 'gate' | 'scan' | 'agent' | 'record';
 
 const MODES: { id: Mode; label: string; copyCommand: string; copyHint: string }[] = [
+  {
+    id: 'gate',
+    label: 'Tool check',
+    copyCommand: 'npm install @zils/sdk',
+    copyHint: 'Routes to hosted zils-approve (227 ms warm median, $0.04 / 1M logical input tokens).',
+  },
   {
     id: 'scan',
     label: 'CLI scan',
@@ -27,8 +33,8 @@ const MODES: { id: Mode; label: string; copyCommand: string; copyHint: string }[
   },
 ];
 
-export function FitSpecimen() {
-  const [mode, setMode] = useState<Mode>('scan');
+export function FitSpecimen({ defaultMode = 'scan' }: { defaultMode?: Mode }) {
+  const [mode, setMode] = useState<Mode>(defaultMode);
   const [copied, setCopied] = useState(false);
 
   const active = MODES.find((m) => m.id === mode)!;
@@ -44,11 +50,11 @@ export function FitSpecimen() {
   }
 
   return (
-    <div className={s.specimen} aria-label="Zils Fit local inspection workflow">
-      <div className={s.specimenBar} role="tablist" aria-label="Inspection method">
+    <div className={s.specimen} aria-label="Zils quickstart and Fit inspection workflow">
+      <div className={s.specimenBar} role="tablist" aria-label="Start mode">
         <span className={s.specimenTitle}>
           <Terminal size={14} aria-hidden="true" />
-          Zils Fit
+          {mode === 'gate' ? 'Zils SDK v0.4.33' : 'Zils Fit'}
         </span>
         <div className={s.tabs}>
           {MODES.map((item) => (
@@ -70,6 +76,21 @@ export function FitSpecimen() {
       </div>
 
       <div className={s.specimenBody} role="tabpanel">
+        {mode === 'gate' && (
+          <pre className={s.codeBlock}>
+            <code>
+              <span className={s.codeMuted}>{'// ACL runs first (0 ms); semantic check on Zils'}</span>{'\n'}
+              <span className={s.codeStrong}>import</span> {'{ ZilsClient, guardTool }'} <span className={s.codeStrong}>from</span> <span className={s.codeZils}>&apos;@zils/sdk&apos;</span>;{'\n\n'}
+              <span className={s.codeStrong}>const</span> sendEmail = <span className={s.codeZils}>guardTool</span>(new ZilsClient(), sendFn, {'{'}{'\n'}
+              {'  '}instruction: <span className={s.codeZils}>&apos;Summarize my unread inbox.&apos;</span>,{'\n'}
+              {'  '}policy: ({'{ to }'}) =&gt;{'\n'}
+              {'    '}to.endsWith(<span className={s.codeZils}>&apos;@company.com&apos;</span>) ? null : <span className={s.codeZils}>&apos;block&apos;</span>,{'\n'}
+              {'  '}onBlock: (d) =&gt; ({'{ blocked: true, p: d.confidence }'}),{'\n'}
+              {'}'});
+            </code>
+          </pre>
+        )}
+
         {mode === 'scan' && (
           <pre className={s.codeBlock}>
             <code>
@@ -105,7 +126,7 @@ export function FitSpecimen() {
         {mode === 'record' && (
           <pre className={s.codeBlock}>
             <code>
-              <span className={s.codeMuted}>// Behavior stays unchanged while collecting examples</span>{'\n'}
+              <span className={s.codeMuted}>{'// Behavior stays unchanged while collecting examples'}</span>{'\n'}
               <span className={s.codeStrong}>import</span> {'{ record }'} <span className={s.codeStrong}>from</span> <span className={s.codeZils}>&apos;@zils/sdk&apos;</span>;{'\n\n'}
               <span className={s.codeStrong}>export const</span> routeTicket = <span className={s.codeZils}>record</span>(
               <span className={s.codeZils}>&apos;department&apos;</span>,{'\n'}
