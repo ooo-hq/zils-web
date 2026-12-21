@@ -12,9 +12,9 @@ import { WorkflowCalculator } from '@/components/redesign/workflow-calculator';
 import { PrimitiveGlyph, type PrimitiveGlyphId } from '@/components/redesign/diagrams';
 import s from '@/components/redesign/redesign.module.css';
 
-const TITLE = 'Custom decision models for your product.';
+const TITLE = 'Small models for the decisions your LLM shouldn’t make.';
 const DESCRIPTION =
-  'Scan your codebase for classification, routing, and yes/no calls. Train a small decision model on your examples, inspect disagreements against your current LLM, and answer only when sure.';
+  'Call hosted models for tool approval, claim verification, and memory writes in 180–235 ms, or train a private LoRA on your own traffic with $0 warm-hosting fees and confidence-gated handoff.';
 
 export const metadata: Metadata = {
   title: `Zils — ${TITLE}`,
@@ -34,30 +34,30 @@ const WORKFLOW_STEPS = [
   {
     n: '01',
     title: 'Scan locally',
-    body: 'Run zils fit scan in your repository. It reads source text locally with zero network requests, flags typed decision calls, and skips free-text generation.',
+    body: 'Run zils fit scan locally with zero network calls to find typed classification, routing, and yes/no calls.',
     artifact: 'questions.json',
   },
   {
     n: '02',
-    title: 'Replay and inspect',
-    body: 'Wrap a function with @record or bring historical labels. Replay real traffic against Zils and inspect every disagreement before training a single weight.',
-    artifact: 'Coverage & disagreement report',
+    title: 'Replay & inspect',
+    body: 'Wrap a function with @record or bring historical labels to inspect every disagreement before training.',
+    artifact: 'Disagreement report',
   },
   {
     n: '03',
-    title: 'Train and calibrate',
-    body: 'Train a private adapter on your examples or use the free open miner tier for non-sensitive data. Every model is calibrated and checked on held-out cases.',
-    artifact: 'Private callable model ID',
+    title: 'Train private LoRA',
+    body: 'Train on your own examples at $0.20/M training tokens ($2 min) or free open miners, calibrated on held-out splits.',
+    artifact: 'Callable model ID ($0 warm fee)',
   },
   {
     n: '04',
     title: 'Answer only when sure',
-    body: 'Call the Decision API directly or route supported requests through the Learning Gateway. Uncertain calls stay with your provider, backed by 5% ongoing spot checks.',
-    artifact: 'Cutoff + auto-stop guardrail',
+    body: 'Call the API directly or route through the Learning Gateway—uncertain calls stay with your provider with 5% spot checks.',
+    artifact: 'Cutoff + auto-stop',
   },
 ] as const;
 
-const DECISION_PRIMITIVES: {
+const API_TYPES: {
   id: PrimitiveGlyphId;
   name: string;
   apiKind: string;
@@ -69,23 +69,23 @@ const DECISION_PRIMITIVES: {
     id: 'Choice',
     name: 'Choice',
     apiKind: 'choice · up to 255 options',
-    question: '“Which team or category does this belong in?”',
-    detail: 'Scores every option in one pass and returns the top label plus full probability distribution.',
+    question: '“Which team, action, or category applies?”',
+    detail: 'Scores every option in one pass and returns the top label plus full calibrated probabilities.',
     href: `${docsUrl}/api/reference`,
   },
   {
     id: 'YesNo',
     name: 'Yes / No',
     apiKind: 'noul · binary probability',
-    question: '“Does this break policy or need human review?”',
-    detail: 'Returns a single calibrated probability from 0 to 1 so your code owns the action threshold.',
+    question: '“Does this break policy or need review?”',
+    detail: 'Returns a single calibrated 0–1 probability so your code owns the action threshold.',
     href: `${docsUrl}/api/reference`,
   },
   {
     id: 'Score',
     name: 'Score',
     apiKind: 'score · ordered numeric scale',
-    question: '“How well does this result match the request?”',
+    question: '“How well does this match the request?”',
     detail: 'Returns the calibrated expected score and probability across every level of your scale.',
     href: `${docsUrl}/api/reference`,
   },
@@ -96,37 +96,51 @@ export default function HomePage() {
     <RedesignShell current="home">
       <section className={s.hero}>
         <div className={s.heroCopy}>
-          <h1>Custom decision models for your product.</h1>
+          <h1>Small models for the decisions your LLM shouldn’t make.</h1>
           <p className={s.heroLead}>
-            Scan your codebase for classification, routing, and yes/no calls. Train a small decision model on your examples, inspect disagreements against your current LLM, and let Zils answer only when its confidence clears your cutoff.
+            Call hosted models for tool approval, claim verification, and memory writes in 180–235 ms—or scan your codebase with <code>zils fit</code> to train a private LoRA on your own logs and answer only when confidence clears your cutoff.
           </p>
           <div className={s.heroActions}>
-            <a href="#evaluate" className={s.btnPrimary}>
-              Evaluate one decision
+            <Link href="/sign-in" className={s.btnPrimary}>
+              Start building
+            </Link>
+            <a href="#primitives" className={s.btnSecondary}>
+              Inspect live traces
             </a>
-            <a href="#ledger" className={s.btnSecondary}>
-              Inspect live 500-call replay
+            <a href="#evaluate" className={s.heroTextLink}>
+              Or bring us one decision <ArrowUpRight size={15} aria-hidden="true" />
             </a>
           </div>
           <p className={s.heroFootnote}>
-            Prepaid top-ups live · ${BETA_PRICING.startingCredit} starting credit includes your first standard training run · ${BETA_PRICING.millionInputTokens.toFixed(2)} / 1M input tokens
+            Pay-As-You-Go live · ${BETA_PRICING.millionInputTokens.toFixed(2)} / 1M logical input tokens · $0 warm-hosting fee for custom LoRAs · ${BETA_PRICING.startingCredit} top-up includes your first private training run
           </p>
         </div>
-        <FitSpecimen />
+        <FitSpecimen defaultMode="gate" />
       </section>
 
-      <section id="ledger" className={s.sectionMajor} aria-labelledby="ledger-heading">
-        <HandoffLedger />
+      <section id="primitives" className={s.sectionMajor} aria-labelledby="zils-primitives-heading">
+        <div className={s.benchHead}>
+          <div>
+            <h2 id="zils-primitives-heading">Zils Primitives. Ready-made checks for tools, claims, and memory.</h2>
+            <p>
+              Inspect real live traces across two production workflows: gating tool calls and claims with hosted defaults, and controlling agent memory state without rewriting your storage stack.
+            </p>
+          </div>
+          <a href={`${docsUrl}/sdks/primitives`} className={s.textLink}>
+            Read Zils Primitives docs <ArrowUpRight size={16} aria-hidden="true" />
+          </a>
+        </div>
+        <PrimitivesShowcase />
       </section>
 
-      <section id="workflow" className={s.sectionMajor} aria-labelledby="workflow-heading">
+      <section id="ledger" className={s.sectionMajor} aria-labelledby="workflow-heading">
         <div className={s.sectionIntro}>
-          <h2 id="workflow-heading">From existing code to verified handoff.</h2>
+          <h2 id="workflow-heading">When generic models miss your rules, train a private LoRA.</h2>
           <p>
-            Start without switching providers or building an evaluation stack. Prove where a small decision model holds up before any production request changes hands.
+            Zero-shot decision models plateau on app-specific schemas, wording traps, and custom label sets. Scan your repo locally, train a private adapter hosted at $0 warm fee, and graduate traffic through the Learning Gateway with live spot checks.
           </p>
         </div>
-        <ol className={s.stepGrid}>
+        <ol className={`${s.stepGrid} ${s.stepGridTight}`}>
           {WORKFLOW_STEPS.map((step) => (
             <li key={step.n} className={s.stepCard}>
               <span className={s.stepNum}>{step.n}</span>
@@ -136,30 +150,33 @@ export default function HomePage() {
             </li>
           ))}
         </ol>
+        <div className={s.ledgerSpacer}>
+          <HandoffLedger />
+        </div>
       </section>
 
-      <section className={s.sectionMajor} aria-labelledby="fit-heading">
+      <section id="fit" className={s.sectionMajor} aria-labelledby="fit-heading">
         <div className={s.sectionIntro}>
-          <h2 id="fit-heading">Where custom decision models earn their keep.</h2>
+          <h2 id="fit-heading">Where Zils earns its keep—and where it does not.</h2>
           <p>
-            Training a private model only pays off when a decision repeats at volume and your team can tell when an answer is wrong.
+            Single-pass decision models pay off when a judgment repeats at volume, latency or calibration matters, and your team can tell when an answer is wrong.
           </p>
         </div>
         <div className={s.compareGrid}>
           <div className={s.compareCol}>
-            <h3>Worth testing on Zils</h3>
+            <h3>Worth running on Zils</h3>
             <ul>
               <li>
-                <strong>Multi-tenant support routing.</strong> Each customer has different queues and a history of corrected handoffs you can train and replay on.
+                <strong>Agent tool, claim, and memory gates.</strong> Call hosted <code>approve()</code>, <code>verify()</code>, or <code>commit()</code> in 180–235 ms instead of burning a second frontier LLM turn.
               </li>
               <li>
-                <strong>Product-specific policy review.</strong> Community moderation or compliance checks where confirmed flags and appeals define your rules.
+                <strong>Multi-tenant routing &amp; policy QA.</strong> Each customer or product line has its own rules and historical outcomes you can train and replay on (with $0 warm-hosting fees per LoRA).
               </li>
               <li>
-                <strong>Agent action and claim QA.</strong> High-volume post-conversation checks (including custom System One endpoints in Langfuse or LangSmith) verifying whether an agent did what it told the user.
+                <strong>Online trace evaluation.</strong> Point Langfuse or LangSmith’s System One evaluator at Zils for high-volume claim and tool-call audits.
               </li>
               <li>
-                <strong>Replacing deprecated classification fine-tunes.</strong> Bring existing labeled examples to test whether a specialized decision model covers the same workload at predictable cost.
+                <strong>Replacing slow or brittle classifier prompts.</strong> Bring existing labeled examples to measure exact coverage and disagreements before switching traffic.
               </li>
             </ul>
           </div>
@@ -167,63 +184,46 @@ export default function HomePage() {
             <h3>Keep your current setup when</h3>
             <ul>
               <li>
-                <strong>Deterministic code solves it.</strong> Exact IDs, regexes, or schema checks are cheaper and easier to maintain than any model.
+                <strong>Deterministic code solves it.</strong> Exact IDs, regexes, ACLs, and schema validators are cheaper and stricter than any model—run them first via <code>guardTool({'{ policy }'})</code>.
               </li>
               <li>
-                <strong>An off-the-shelf prompt already clears your bar.</strong> At low volume, switching rarely pays back the integration work.
+                <strong>An off-the-shelf prompt already clears your bar at low volume.</strong> Under a few thousand calls a month, switching rarely pays back integration time.
               </li>
               <li>
-                <strong>The task requires open-ended prose.</strong> Zils answers typed questions (yes/no, pick one, score); it does not write paragraphs or replace general chat models.
+                <strong>The task requires open-ended prose.</strong> Zils answers typed questions (choice, yes/no, score); it does not generate paragraphs or replace general chat models.
               </li>
               <li>
-                <strong>No one can label what “right” means yet.</strong> Start by instrumenting outcomes and reviewing a small sample before training.
+                <strong>No one can label what “right” means yet.</strong> Start with hosted defaults or log outcomes first before training a custom adapter.
               </li>
             </ul>
           </div>
         </div>
-      </section>
 
-      <section className={s.sectionMajor} aria-labelledby="primitives-heading">
-        <div className={s.benchHead}>
-          <div>
-            <h2 id="primitives-heading">Three typed answers. Calibrated probabilities in one pass.</h2>
-            <p>
-              No open-ended prose to parse. Send your state and typed questions through the Decision API—every response returns calibrated probabilities your code can act on.
-            </p>
-          </div>
-          <a href="https://benchmark.zils.ai" className={s.textLink}>
-            Explore benchmarks on benchmark.zils.ai <ArrowUpRight size={16} aria-hidden="true" />
-          </a>
-        </div>
-        <div className={s.benchGrid}>
-          {DECISION_PRIMITIVES.map((item) => (
-            <a key={item.id} href={item.href} className={s.benchCell}>
-              <div className={s.benchTop}>
-                <h3>{item.name}</h3>
-                <ArrowUpRight size={15} aria-hidden="true" />
-              </div>
-              <span className={s.primitiveKind}>{item.apiKind}</span>
-              <PrimitiveGlyph kind={item.id} />
-              <p className={s.benchScope}>{item.question}</p>
-              <span className={s.benchMetric}>{item.detail}</span>
+        <div className={s.apiTypesBlock}>
+          <div className={s.apiTypesHead}>
+            <div>
+              <h3>Every primitive compiles to three typed API questions.</h3>
+              <p>No prose parsing—send your state and typed question over HTTPS and receive calibrated probabilities in one pass.</p>
+            </div>
+            <a href={`${docsUrl}/api/reference`} className={s.textLink}>
+              Read Decision API reference <ArrowUpRight size={15} aria-hidden="true" />
             </a>
-          ))}
-        </div>
-      </section>
-
-      <section id="primitives" className={s.sectionMajor} aria-labelledby="zils-primitives-heading">
-        <div className={s.benchHead}>
-          <div>
-            <h2 id="zils-primitives-heading">Zils Primitives. Your LLM shouldn’t be your agent’s traffic cop.</h2>
-            <p>
-              Fast, calibrated micro-decisions that keep your agent’s memory clean, gate risky actions before they fire, and upgrade from zero-shot to a private adapter trained on your own failures without changing a line of code.
-            </p>
           </div>
-          <a href={`${docsUrl}/sdks/primitives`} className={s.textLink}>
-            Read Zils Primitives docs <ArrowUpRight size={16} aria-hidden="true" />
-          </a>
+          <div className={s.benchGrid}>
+            {API_TYPES.map((item) => (
+              <a key={item.id} href={item.href} className={s.benchCell}>
+                <div className={s.benchTop}>
+                  <h4>{item.name}</h4>
+                  <ArrowUpRight size={15} aria-hidden="true" />
+                </div>
+                <span className={s.primitiveKind}>{item.apiKind}</span>
+                <PrimitiveGlyph kind={item.id} />
+                <p className={s.benchScope}>{item.question}</p>
+                <span className={s.benchMetric}>{item.detail}</span>
+              </a>
+            ))}
+          </div>
         </div>
-        <PrimitivesShowcase />
       </section>
 
       <section className={s.sectionMajor} aria-labelledby="privacy-heading">
@@ -256,7 +256,7 @@ export default function HomePage() {
           </div>
           <div className={s.privacyRow}>
             <strong>Portability</strong>
-            <span>Hosted API by model ID + downloadable qualifying private weights.</span>
+            <span>Hosted API by model ID ($0 warm fee) + downloadable qualifying private weights.</span>
             <span>Hosted through the Zils API only.</span>
           </div>
         </div>
@@ -270,19 +270,24 @@ export default function HomePage() {
       <section id="pricing" className={s.sectionMajor} aria-labelledby="pricing-heading">
         <div className={s.pricingTop}>
           <div>
-            <h2 id="pricing-heading">Simple usage pricing. Top-ups live today.</h2>
+            <h2 id="pricing-heading">Simple usage pricing. $0 warm-hosting fee for custom models.</h2>
             <p>
-              Start with a ${BETA_PRICING.startingCredit} prepaid credit. Your first standard private training run is included, and the full ${BETA_PRICING.startingCredit} remains available for inference. No subscriptions or per-model slot fees.
+              Pay-As-You-Go top-ups are live today at ${BETA_PRICING.millionInputTokens.toFixed(2)} per 1M logical input tokens across hosted primitives, stock models, and your private LoRA adapters. Start with a ${BETA_PRICING.startingCredit} credit (first standard private training run included), or talk to us for Production ($299/mo incl. $150 credit) and Dedicated VPC.
+            </p>
+            <p style={{ marginTop: 14 }}>
+              <Link href="/pricing" className={s.textLink}>
+                Compare Pay-As-You-Go, Production &amp; Dedicated tiers <ArrowUpRight size={15} aria-hidden="true" />
+              </Link>
             </p>
           </div>
           <div className={s.pricingRates}>
             <div>
               <span className={s.rateNum}>${BETA_PRICING.millionInputTokens.toFixed(2)}</span>
-              <span className={s.rateDesc}>per 1M input tokens (stock &amp; custom)</span>
+              <span className={s.rateDesc}>per 1M logical input tokens (primitives, stock &amp; custom)</span>
             </div>
             <div>
               <span className={s.rateNum}>$0</span>
-              <span className={s.rateDesc}>output tokens &amp; model slots</span>
+              <span className={s.rateDesc}>output tokens &amp; warm-hosting fee for custom LoRAs</span>
             </div>
             <div>
               <span className={s.rateNum}>${BETA_PRICING.millionTrainingTokens.toFixed(2)}</span>
@@ -307,6 +312,9 @@ export default function HomePage() {
             <div className={s.evaluateLinks}>
               <Link href="/sign-in" className={s.textLink}>
                 Or create an account and top up now <ArrowUpRight size={15} aria-hidden="true" />
+              </Link>
+              <Link href="/pricing" className={s.textLink}>
+                See pricing, cost-per-1M table &amp; tiers <ArrowUpRight size={15} aria-hidden="true" />
               </Link>
               <a href={`${docsUrl}/getting-started/learning-gateway`} className={s.textLink}>
                 Read the Learning Gateway docs <ArrowUpRight size={15} aria-hidden="true" />
