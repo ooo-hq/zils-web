@@ -255,5 +255,5 @@ test('buyback inputs reject invalid percentages, reserves, and zero or missing e
 test('the lab defaults to the live beta prices', () => {
   const a = parseModelInputs({ ...DEFAULT_MODEL_INPUTS, newCustomers: '0', requests: '1000000', tokens: '1000', runs: '0', zils: '1' });
   assert.ok(a);
-  assert.ok(Math.abs(priced(a, 1).inferenceRevenuePerCustomer - 60) < 1e-9);
+  assert.ok(Math.abs(priced(a, 1).inferenceRevenuePerCustomer - 40) < 1e-9);
 });

@@ -108,7 +108,7 @@ export default function ProductPage() {
               <li><strong>Free to run.</strong> Up to 3 runs per day per account (up to 5,000 examples and 5M training tokens per run).</li>
               <li><strong>Data shared with miners.</strong> Approved network miners receive only the learning split under a 7-day deletion rule that Zils cannot verify.</li>
               <li><strong>Best for non-sensitive workloads.</strong> Use public, synthetic, or authorized non-sensitive datasets.</li>
-              <li><strong>Hosted inference.</strong> Ready models are served through the Zils API at $0.06 / 1M input tokens.</li>
+              <li><strong>Hosted inference.</strong> Ready models are served through the Zils API at $0.04 / 1M logical input tokens.</li>
             </ul>
           </div>
         </div>
