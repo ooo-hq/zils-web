@@ -3,9 +3,10 @@ import { test, expect } from '@playwright/test';
 test('pricing shows current rates, live prepaid top-ups, and interactive workflow calculator', async ({ page }) => {
   await page.goto('/pricing');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByText('$0.06', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('$0.04', { exact: false }).first()).toBeVisible();
   await expect(page.getByText('$0.20', { exact: false }).first()).toBeVisible();
   await expect(page.getByText('$5', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('$299', { exact: false }).first()).toBeVisible();
   await expect(page.getByText('Top-ups are not available yet.')).toHaveCount(0);
 
   const calc = page.getByLabel('Illustrative workflow cost estimator');

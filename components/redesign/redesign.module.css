@@ -2185,6 +2185,91 @@
   color: var(--zils) !important;
 }
 
+.tierGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--ink);
+  background: var(--paper);
+}
+
+.tierCard {
+  padding: 28px;
+  border-right: 1px solid var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tierCard:last-child {
+  border-right: 0;
+}
+
+.tierCardFeatured {
+  background: var(--ledger);
+}
+
+.tierHead {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tierHead h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.tierPrice {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.tierPrice span {
+  display: block;
+  margin-top: 4px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--slate);
+}
+
+.tierList {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--slate);
+  line-height: 1.5;
+  flex: 1;
+}
+
+.tierList strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.tierFoot {
+  margin-top: 4px;
+}
+
+.compareNote {
+  margin: 12px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
 .faqList {
   border-top: 1px solid var(--ink);
 }
@@ -2850,15 +2935,20 @@
   .subHero,
   .twoCol,
   .planGrid,
+  .tierGrid,
   .exampleStage,
   .policyLayout {
     grid-template-columns: 1fr;
   }
 
   .planStart,
+  .tierCard,
   .exampleLeft {
     border-right: 0;
     border-bottom: 1px solid var(--ink);
+  }
+  .tierCard:last-child {
+    border-bottom: 0;
   }
 
   .integrationGrid {

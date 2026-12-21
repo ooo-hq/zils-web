@@ -55,7 +55,7 @@ export function WorkflowCalculator() {
   const baselineCost = inputM * preset.inputPerM + outputM * preset.outputPerM;
 
   // With Zils Learning Gateway:
-  // - Zils scores 100% of incoming decisions at $0.06/M input tokens (output tokens free)
+  // - Zils scores 100% of incoming decisions at $0.04/M logical input tokens (output tokens free)
   // - Uncertain share (1 - handled) falls back to upstream provider
   // - 5% of handled share also hits upstream provider as silent spot checks
   const handledShare = handledPct / 100;
@@ -155,7 +155,7 @@ export function WorkflowCalculator() {
             <strong>{fmtUsd(baselineCost)} / mo</strong>
           </div>
           <div className={s.calcLine}>
-            <span>Zils scoring ($0.06/M in · $0 out)</span>
+            <span>Zils scoring (${BETA_PRICING.millionInputTokens.toFixed(2)}/M in · $0 out)</span>
             <strong>{fmtUsd(zilsInferenceCost)} / mo</strong>
           </div>
           <div className={s.calcLine}>
