@@ -9,13 +9,13 @@ import { tierApi } from '@/lib/account-tier';
 import { useAuthSession } from '@/components/auth-session';
 import { BillingUsage, BillingUsageDetails } from '@/components/billing-usage';
 import { Section, workspacePage } from '@/components/workspace-page';
-import { billingApi, BillingError, TOPUP_AMOUNTS_CENTS, formatCredit, checkoutIntent, pendingCheckout, attachCheckout, settleCheckout, clearCheckout, type BillingSummary, type CheckoutIntent } from '@/lib/billing';
+import { billingApi, BillingError, TOPUP_AMOUNTS_CENTS, formatBalance, formatCredit, checkoutIntent, pendingCheckout, attachCheckout, settleCheckout, clearCheckout, type BillingSummary, type CheckoutIntent } from '@/lib/billing';
 import styles from '@/app/(home)/billing/billing.module.css';
 
 type Config = { url: string; key: string; apiUrl: string };
 type Props = { config: Config; testPreview: boolean; checkoutReturn: 'success' | 'cancelled' | null; view?: 'billing' | 'usage' };
 const date = (value: string) => new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-const labels = { topup: 'Credit added', inference: 'Model usage', training: 'Training run', refund: 'Refund' };
+const labels = { topup: 'Credit added', inference: 'Model usage', training: 'Training run', refund: 'Refund', grant: 'Starter credit' };
 
 export function BillingDashboard(props: Props) {
   const { client, session, error } = useAuthSession(props.config);
@@ -75,6 +75,22 @@ function AccountBilling({ config, client, owner, testPreview, checkoutReturn, vi
     setRefreshing(true); setError(''); void load(life.current.signal);
   }
   const canCheckout = summary?.mode === (testPreview ? 'test' : 'live') && !stale && !expired;
+  const canClaimStarter = Boolean(canCheckout && summary?.starter_credit?.eligible && BigInt(summary.starter_credit.amount_nanos) > 0n);
+
+  async function claimStarter() {
+    const signal = life.current?.signal;
+    if (!canClaimStarter || !summary || !signal || signal.aborted || mutation.current || refreshing) return;
+    mutation.current = true; setBusy(true); setError(''); setNotice('');
+    try {
+      const granted = await api.claimStarterCredit(signal);
+      if (signal.aborted) return;
+      setSummary(granted.summary); setStale(false); setExpired(false);
+      setNotice(`Added ${formatBalance(granted.amount_nanos)} inference-only starter credit to your balance.`);
+    } catch (error) {
+      if (!signal.aborted) handleError(error);
+    } finally { mutation.current = false; if (!signal.aborted) setBusy(false); }
+  }
+
   async function topUp(amountCents: number) {
     const signal = life.current?.signal;
     if (!canCheckout || !summary || !signal || signal.aborted || mutation.current || refreshing) return;
@@ -123,11 +139,28 @@ function AccountBilling({ config, client, owner, testPreview, checkoutReturn, vi
     {notice && <p className={workspacePage.notice} role="status">{notice}</p>}
     <Section label="Credit" action={<button type="button" onClick={refresh} disabled={refreshing || busy}>{refreshing ? 'Refreshing…' : 'Refresh'}</button>} />
     {!summary || expired ? <p className={workspacePage.sub} role="status">{expired ? 'Sign in again to view your account.' : refreshing ? 'Loading your billing details…' : 'Your billing details are unavailable. Refresh to try again.'}</p> : <>
+      {canClaimStarter && summary.starter_credit && (
+        <section className={styles.starterCard} aria-labelledby="starter-credit-heading">
+          <div className={styles.starterCopy}>
+            <h2 id="starter-credit-heading">Start without a card — claim {formatBalance(summary.starter_credit.amount_nanos)} starter credit</h2>
+            <p>
+              Covers up to 50M logical input tokens at $0.04 / 1M (roughly 65k–130k hosted <code>approve()</code>, <code>verify()</code>, or <code>commit()</code> calls). Inference only—private GPU training runs still require a paid top-up or the free open miner tier.
+            </p>
+          </div>
+          <button type="button" className={styles.button} onClick={() => void claimStarter()} disabled={busy || refreshing}>
+            {busy ? 'Claiming credit…' : `Claim ${formatBalance(summary.starter_credit.amount_nanos)} starter credit`}
+          </button>
+        </section>
+      )}
       <div className={workspacePage.split}>
           <section className={styles.start} aria-labelledby="credit-heading">
             <h2 id="credit-heading">Available credit</h2>
             <p className={styles.startAmount}><strong>{formatCredit(summary.available_nanos)}</strong><span>{summary.mode === 'test' ? 'test credit' : 'prepaid credit'}</span></p>
-            <dl className={styles.balances}><div><dt>Total balance</dt><dd>{formatCredit(summary.balance_nanos)}</dd></div><div><dt>Reserved for work in progress</dt><dd>{formatCredit(summary.reserved_nanos)}</dd></div></dl>
+            <dl className={styles.balances}>
+              <div><dt>Total balance</dt><dd>{formatCredit(summary.balance_nanos)}</dd></div>
+              <div><dt>Reserved for work in progress</dt><dd>{formatCredit(summary.reserved_nanos)}</dd></div>
+              {summary.promo_nanos && BigInt(summary.promo_nanos) > 0n && <div><dt>Starter credit (inference only)</dt><dd>{formatCredit(summary.promo_nanos)}</dd></div>}
+            </dl>
             <p className={styles.balanceNote}>Shared across your models and API keys. {refreshing ? 'Updating billing…' : stale ? 'Billing details could not be refreshed.' : 'All amounts in USD.'}</p>
             {summary.mode !== 'off' && BigInt(summary.available_nanos) < 2_000_000_000n && <p className={styles.lowBalance}><strong>{BigInt(summary.available_nanos) <= 0n ? 'No available credit' : 'Low credit'}</strong><span>{summary.free_training_runs > 0 ? 'Your included training is still available.' : 'Top up to cover new paid usage.'}</span></p>}
           </section>

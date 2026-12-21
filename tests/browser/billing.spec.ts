@@ -19,7 +19,7 @@ const summary = {
   usage,
 };
 
-async function billing(page: Page, options: { signedIn?: boolean; mode?: string; billingAuth?: 'legacy' | 'expired'; checkout?: 'fail' | 'unsafe' | 'expired' | 'paid' | 'conflict' | 'success'; training402?: boolean; usageMissing?: boolean; usageEmpty?: boolean; availableNanos?: string } = {}) {
+async function billing(page: Page, options: { signedIn?: boolean; mode?: string; billingAuth?: 'legacy' | 'expired'; checkout?: 'fail' | 'unsafe' | 'expired' | 'paid' | 'conflict' | 'success'; training402?: boolean; usageMissing?: boolean; usageEmpty?: boolean; availableNanos?: string; starterEligible?: boolean } = {}) {
   const user = { id: '10000000-0000-4000-8000-000000000002', email: 'client@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
   const expires = Math.floor(Date.now() / 1000) + 3600;
   const token = `${Buffer.from(JSON.stringify({ alg: 'HS256' })).toString('base64url')}.${Buffer.from(JSON.stringify({ sub: user.id, exp: expires })).toString('base64url')}.browser-test`;
@@ -47,7 +47,23 @@ async function billing(page: Page, options: { signedIn?: boolean; mode?: string;
         code: options.billingAuth === 'legacy' ? 'invalid_credentials' : 'service_unavailable',
         message: options.billingAuth === 'legacy' ? 'API key is invalid or revoked.' : 'Your session has expired; sign in again.',
       } }, headers });
-      return route.fulfill({ json: { ...summary, ...(options.availableNanos !== undefined ? { available_nanos: options.availableNanos, balance_nanos: (BigInt(options.availableNanos) + BigInt(summary.reserved_nanos)).toString() } : {}), mode: options.mode || 'test', usage: options.usageMissing ? undefined : options.usageEmpty ? { ...usage, calls: '0', failed_calls: '0', active_calls: '0', input_tokens: '0', unmetered_calls: '0', training_runs: '0', failed_training_runs: '0', active_training_runs: '0', inference_spend_nanos: '0', training_spend_nanos: '0', models: [] } : usage }, headers });
+      return route.fulfill({ json: { ...summary, ...(options.availableNanos !== undefined ? { available_nanos: options.availableNanos, balance_nanos: (BigInt(options.availableNanos) + BigInt(summary.reserved_nanos)).toString() } : {}), ...(options.starterEligible ? { balance_nanos: '0', reserved_nanos: '0', available_nanos: '0', promo_nanos: '0', free_training_runs: 0, starter_credit: { enabled: true, amount_nanos: '2000000000', claimed: false, eligible: true }, transactions: [], payments: [] } : {}), mode: options.mode || 'test', usage: options.usageMissing ? undefined : options.usageEmpty ? { ...usage, calls: '0', failed_calls: '0', active_calls: '0', input_tokens: '0', unmetered_calls: '0', training_runs: '0', failed_training_runs: '0', active_training_runs: '0', inference_spend_nanos: '0', training_spend_nanos: '0', models: [] } : usage }, headers });
+    }
+    if (url.pathname === '/v1/billing/starter-credit') {
+      const grantedSummary = {
+        ...summary,
+        mode: options.mode || 'test',
+        balance_nanos: '2000000000',
+        reserved_nanos: '0',
+        available_nanos: '2000000000',
+        promo_nanos: '2000000000',
+        free_training_runs: 0,
+        starter_credit: { enabled: true, amount_nanos: '2000000000', claimed: true, eligible: false },
+        transactions: [{ id: 'grant-1', kind: 'grant', amount_nanos: '2000000000', created_at: '2026-12-21T20:00:00Z', reference: 'starter:u1' }],
+        payments: [],
+        usage,
+      };
+      return route.fulfill({ json: { status: 'granted', amount_nanos: '2000000000', summary: grantedSummary }, headers });
     }
     if (url.pathname === '/v1/billing/checkout') {
       checkouts.push(route.request().postDataJSON());
@@ -313,6 +329,20 @@ test.describe('production checkout', () => {
     await page.goto('/train');
     await page.getByRole('button', { name: 'Retry submission', exact: true }).click();
     await expect(page.locator('main').getByRole('alert').getByRole('link', { name: 'Add credit' })).toHaveAttribute('href', '/billing');
+  });
+
+  test('eligible unpaid accounts can claim $2 inference-only starter credit without a card', async ({ page }) => {
+    const { requests, errors } = await billing(page, { mode: 'live', starterEligible: true });
+    await page.goto('/billing');
+    const claimBtn = page.getByRole('button', { name: 'Claim $2.00 starter credit', exact: true });
+    await expect(claimBtn).toBeVisible();
+    await claimBtn.click();
+    await expect(claimBtn).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Available credit', exact: true })).toContainText('$2.00');
+    await expect(page.getByRole('region', { name: 'Available credit', exact: true })).toContainText('Starter credit (inference only)');
+    await expect(page.getByRole('region', { name: 'Credit activity', exact: true })).toContainText('Starter credit');
+    expect(requests).toContain('/v1/billing/starter-credit');
+    expect(errors).toEqual([]);
   });
 
   test('a failed refresh disables live checkout until a successful refresh', async ({ page }) => {
