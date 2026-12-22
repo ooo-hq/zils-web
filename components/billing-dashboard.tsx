@@ -9,13 +9,14 @@ import { tierApi } from '@/lib/account-tier';
 import { useAuthSession } from '@/components/auth-session';
 import { BillingUsage, BillingUsageDetails } from '@/components/billing-usage';
 import { Section, workspacePage } from '@/components/workspace-page';
-import { billingApi, BillingError, TOPUP_AMOUNTS_CENTS, formatBalance, formatCredit, checkoutIntent, pendingCheckout, attachCheckout, settleCheckout, clearCheckout, type BillingSummary, type CheckoutIntent } from '@/lib/billing';
+import { billingApi, BillingError, TOPUP_AMOUNTS_CENTS, AUTO_RECHARGE_THRESHOLDS_CENTS, AUTO_RECHARGE_CAPS_CENTS, formatBalance, formatCredit, checkoutIntent, pendingCheckout, attachCheckout, settleCheckout, clearCheckout, type BillingSummary, type CheckoutIntent } from '@/lib/billing';
 import styles from '@/app/(home)/billing/billing.module.css';
 
 type Config = { url: string; key: string; apiUrl: string };
-type Props = { config: Config; testPreview: boolean; checkoutReturn: 'success' | 'cancelled' | null; view?: 'billing' | 'usage' };
+type Props = { config: Config; testPreview: boolean; checkoutReturn: 'success' | 'cancelled' | null; setupReturn?: 'success' | 'cancelled' | null; view?: 'billing' | 'usage' };
 const date = (value: string) => new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 const labels = { topup: 'Credit added', inference: 'Model usage', training: 'Training run', refund: 'Refund', grant: 'Starter credit' };
+const brandLabel = (brand: string) => brand.charAt(0).toUpperCase() + brand.slice(1);
 
 export function BillingDashboard(props: Props) {
   const { client, session, error } = useAuthSession(props.config);
@@ -29,7 +30,7 @@ export function BillingDashboard(props: Props) {
   return <AccountBilling key={session.user.id} {...props} client={client} owner={session.user.id} />;
 }
 
-function AccountBilling({ config, client, owner, testPreview, checkoutReturn, view = 'billing' }: Props & { client: SupabaseClient; owner: string }) {
+function AccountBilling({ config, client, owner, testPreview, checkoutReturn, setupReturn = null, view = 'billing' }: Props & { client: SupabaseClient; owner: string }) {
   const [summary, setSummary] = useState<BillingSummary | null>(null);
   const [pending, setPending] = useState<CheckoutIntent | null>(null);
   const [refreshing, setRefreshing] = useState(true);
@@ -38,6 +39,10 @@ function AccountBilling({ config, client, owner, testPreview, checkoutReturn, vi
   const [notice, setNotice] = useState('');
   const [expired, setExpired] = useState(false);
   const [stale, setStale] = useState(false);
+  const [autoEnabled, setAutoEnabled] = useState(false);
+  const [autoThreshold, setAutoThreshold] = useState<number>(500);
+  const [autoAmount, setAutoAmount] = useState<number>(2000);
+  const [autoCap, setAutoCap] = useState<number>(10000);
   const life = useRef<AbortController | null>(null);
   const mutation = useRef(false);
   const api = useMemo(() => billingApi(config.apiUrl, async () => {
@@ -54,16 +59,24 @@ function AccountBilling({ config, client, owner, testPreview, checkoutReturn, vi
     setError(error instanceof BillingError ? error.message : 'Billing could not be loaded. Please refresh and try again.');
     setExpired(error instanceof BillingError && error.status === 401 && error.code !== 'billing_unavailable');
   }, []);
+  const syncAutoForm = useCallback((result: BillingSummary) => {
+    if (!result.auto_recharge) return;
+    setAutoEnabled(result.auto_recharge.enabled);
+    setAutoThreshold(result.auto_recharge.threshold_cents);
+    setAutoAmount(result.auto_recharge.amount_cents);
+    setAutoCap(result.auto_recharge.monthly_cap_cents);
+  }, []);
+
   const load = useCallback((signal: AbortSignal) => api.summary(signal)
     .then(result => {
       if (signal.aborted) return;
-      setSummary(result); setStale(false); setExpired(false);
+      setSummary(result); syncAutoForm(result); setStale(false); setExpired(false);
       const scope = scopeFor(result.mode);
       settleCheckout(window.localStorage, scope, result.payments);
       setPending(pendingCheckout(window.localStorage, scope));
     }).catch(error => {
       if (!signal.aborted) { setStale(true); handleError(error); }
-    }).finally(() => { if (!signal.aborted) setRefreshing(false); }), [api, handleError, scopeFor]);
+    }).finally(() => { if (!signal.aborted) setRefreshing(false); }), [api, handleError, scopeFor, syncAutoForm]);
   useEffect(() => {
     const controller = new AbortController(); life.current = controller;
     void load(controller.signal);
@@ -86,6 +99,55 @@ function AccountBilling({ config, client, owner, testPreview, checkoutReturn, vi
       if (signal.aborted) return;
       setSummary(granted.summary); setStale(false); setExpired(false);
       setNotice(`Added ${formatBalance(granted.amount_nanos)} inference-only starter credit to your balance.`);
+    } catch (error) {
+      if (!signal.aborted) handleError(error);
+    } finally { mutation.current = false; if (!signal.aborted) setBusy(false); }
+  }
+
+  async function setupCard() {
+    const signal = life.current?.signal;
+    if (!canCheckout || !summary || !signal || signal.aborted || mutation.current || refreshing) return;
+    mutation.current = true; setBusy(true); setError(''); setNotice('');
+    try {
+      const result = await api.setupPaymentMethod(signal);
+      if (signal.aborted) return;
+      window.location.assign(result.url);
+    } catch (error) {
+      if (!signal.aborted) handleError(error);
+    } finally { mutation.current = false; if (!signal.aborted) setBusy(false); }
+  }
+
+  async function removeCard() {
+    const signal = life.current?.signal;
+    if (!canCheckout || !summary || !signal || signal.aborted || mutation.current || refreshing) return;
+    mutation.current = true; setBusy(true); setError(''); setNotice('');
+    try {
+      const updated = await api.removePaymentMethod(signal);
+      if (signal.aborted) return;
+      setSummary(updated); syncAutoForm(updated); setStale(false); setExpired(false);
+      setNotice('Saved card removed and auto-recharge disabled.');
+    } catch (error) {
+      if (!signal.aborted) handleError(error);
+    } finally { mutation.current = false; if (!signal.aborted) setBusy(false); }
+  }
+
+  async function saveAutoRechargeSettings() {
+    const signal = life.current?.signal;
+    if (!canCheckout || !summary || !signal || signal.aborted || mutation.current || refreshing) return;
+    const cap = Math.max(autoCap, autoAmount);
+    mutation.current = true; setBusy(true); setError(''); setNotice('');
+    try {
+      const updated = await api.saveAutoRecharge({
+        enabled: autoEnabled,
+        threshold_cents: autoThreshold,
+        amount_cents: autoAmount,
+        monthly_cap_cents: cap,
+      }, signal);
+      if (signal.aborted) return;
+      setSummary(updated); syncAutoForm(updated); setStale(false); setExpired(false);
+      setNotice(autoEnabled
+        ? `Auto-recharge enabled: add $${autoAmount / 100} when credit drops below $${autoThreshold / 100} (monthly cap $${cap / 100}).`
+        : 'Auto-recharge settings saved (disabled).');
     } catch (error) {
       if (!signal.aborted) handleError(error);
     } finally { mutation.current = false; if (!signal.aborted) setBusy(false); }
@@ -135,6 +197,9 @@ function AccountBilling({ config, client, owner, testPreview, checkoutReturn, vi
     {checkoutReturn && <p className={workspacePage.notice} role="status">{checkoutReturn === 'success'
       ? 'You returned from checkout. Credit is added only after payment is confirmed. Refresh to check your latest balance and payment status.'
       : 'Checkout was cancelled. Refresh to check your latest balance. You can continue an unfinished checkout when you’re ready.'}</p>}
+    {setupReturn && <p className={workspacePage.notice} role="status">{setupReturn === 'success'
+      ? 'You returned from card setup. Your saved card appears below once confirmed by Stripe—refresh if it has not appeared yet.'
+      : 'Card setup was cancelled. No payment method was saved.'}</p>}
     {error && <p className={workspacePage.notice} role="alert">{error}{expired && <> <Link href="/train">Sign in again</Link>.</>}</p>}
     {notice && <p className={workspacePage.notice} role="status">{notice}</p>}
     <Section label="Credit" action={<button type="button" onClick={refresh} disabled={refreshing || busy}>{refreshing ? 'Refreshing…' : 'Refresh'}</button>} />
@@ -165,20 +230,102 @@ function AccountBilling({ config, client, owner, testPreview, checkoutReturn, vi
             {summary.mode !== 'off' && BigInt(summary.available_nanos) < 2_000_000_000n && <p className={styles.lowBalance}><strong>{BigInt(summary.available_nanos) <= 0n ? 'No available credit' : 'Low credit'}</strong><span>{summary.free_training_runs > 0 ? 'Your included training is still available.' : 'Top up to cover new paid usage.'}</span></p>}
           </section>
           <section className={styles.topUp} aria-labelledby="topup-heading">
-            <div className={styles.topUpHeading}><h2 id="topup-heading">Add credit</h2><Link href="/pricing" className={styles.pricingLink}>View pricing<ArrowUpRight size={14} aria-hidden="true" /></Link></div><p>One-time top-up. No subscription or auto-recharge.</p>
+            <div className={styles.topUpHeading}><h2 id="topup-heading">Add credit</h2><Link href="/pricing" className={styles.pricingLink}>View pricing<ArrowUpRight size={14} aria-hidden="true" /></Link></div><p>One-time top-up, or configure auto-recharge below.</p>
             {!canCheckout && <p className={styles.unavailable}>{summary.mode === 'off' ? 'Payments are currently disabled.' : 'Top-ups are unavailable in this environment.'}</p>}
             <div className={styles.amounts}>{TOPUP_AMOUNTS_CENTS.map(amount => <button type="button" key={amount} onClick={() => void topUp(amount)} disabled={!canCheckout || busy || refreshing || !summary.topup_amounts_cents.includes(amount) || Boolean(pending)} aria-label={`Add $${amount / 100}`}><span>Add <strong>${amount / 100}</strong></span><ArrowRight size={16} aria-hidden="true" /></button>)}</div>
             {pending && <div className={styles.pending}><p>An unfinished ${pending.amount_cents / 100} checkout is saved. Continue it to avoid starting the same purchase twice.</p><button type="button" className={styles.button} onClick={() => void topUp(pending.amount_cents)} disabled={!canCheckout || busy || refreshing}>{busy ? 'Opening checkout…' : `Continue $${pending.amount_cents / 100} checkout`}</button></div>}
             <p className={styles.checkoutNote}><LockKeyhole size={14} aria-hidden="true" /><span>{busy ? 'Opening secure checkout…' : 'Secure checkout with Stripe.'} Credit is added after payment is confirmed.</span></p>
           </section>
       </div>
+      {summary.auto_recharge && (
+        <>
+          <Section label="Auto-recharge" id="auto-recharge-heading" />
+          <section className={styles.autoRecharge} aria-labelledby="auto-recharge-heading">
+            <div className={styles.autoCardCol}>
+              <h3>Saved card</h3>
+              {summary.auto_recharge.payment_method ? (
+                <>
+                  <p className={styles.savedCardLine}>
+                    <strong>{brandLabel(summary.auto_recharge.payment_method.brand)} •••• {summary.auto_recharge.payment_method.last4}</strong>
+                    <span>Expires {String(summary.auto_recharge.payment_method.exp_month).padStart(2, '0')}/{summary.auto_recharge.payment_method.exp_year}</span>
+                  </p>
+                  <p className={styles.autoNote}>
+                    Monthly auto-recharge spend: <strong>${(summary.auto_recharge.monthly_spent_cents / 100).toFixed(2)}</strong> / ${(summary.auto_recharge.monthly_cap_cents / 100).toFixed(2)} (UTC month).
+                  </p>
+                  <div className={styles.autoActions}>
+                    <button type="button" className={styles.secondaryBtn} onClick={() => void setupCard()} disabled={!canCheckout || busy || refreshing}>Replace card</button>
+                    <button type="button" className={styles.textButton} onClick={() => void removeCard()} disabled={!canCheckout || busy || refreshing}>Remove card</button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className={styles.autoNote}>Save a card via Stripe so production traffic never stops when prepaid credit runs low. No subscription fee—you are only charged when available credit drops below your threshold.</p>
+                  <button type="button" className={styles.button} onClick={() => void setupCard()} disabled={!canCheckout || busy || refreshing}>
+                    {busy ? 'Opening card setup…' : 'Save a card'}
+                  </button>
+                </>
+              )}
+            </div>
+            <div className={styles.autoSettingsCol}>
+              {summary.auto_recharge.paused && (
+                <p className={styles.autoAlert} role="alert">
+                  <strong>Auto-recharge paused:</strong> {summary.auto_recharge.last_error || 'Update your card or save settings to resume.'}
+                </p>
+              )}
+              <label className={styles.autoToggle}>
+                <input
+                  type="checkbox"
+                  checked={autoEnabled}
+                  onChange={e => setAutoEnabled(e.target.checked)}
+                  disabled={!canCheckout || busy || refreshing || !summary.auto_recharge.payment_method}
+                />
+                <span>Enable automatic top-ups when balance runs low</span>
+              </label>
+              <div className={styles.autoFields}>
+                <label>
+                  <span>When credit drops below</span>
+                  <select value={autoThreshold} onChange={e => setAutoThreshold(Number(e.target.value))} disabled={!canCheckout || busy || refreshing || !summary.auto_recharge.payment_method}>
+                    {AUTO_RECHARGE_THRESHOLDS_CENTS.map(v => <option key={v} value={v}>${v / 100}</option>)}
+                  </select>
+                </label>
+                <label>
+                  <span>Add amount</span>
+                  <select
+                    value={autoAmount}
+                    onChange={e => {
+                      const next = Number(e.target.value);
+                      setAutoAmount(next);
+                      if (autoCap < next) setAutoCap(next);
+                    }}
+                    disabled={!canCheckout || busy || refreshing || !summary.auto_recharge.payment_method}
+                  >
+                    {TOPUP_AMOUNTS_CENTS.map(v => <option key={v} value={v}>${v / 100}</option>)}
+                  </select>
+                </label>
+                <label>
+                  <span>Monthly cap</span>
+                  <select value={Math.max(autoCap, autoAmount)} onChange={e => setAutoCap(Number(e.target.value))} disabled={!canCheckout || busy || refreshing || !summary.auto_recharge.payment_method}>
+                    {AUTO_RECHARGE_CAPS_CENTS.filter(v => v >= autoAmount).map(v => <option key={v} value={v}>${v / 100} / mo</option>)}
+                  </select>
+                </label>
+              </div>
+              <div className={styles.autoSaveRow}>
+                <button type="button" className={styles.button} onClick={() => void saveAutoRechargeSettings()} disabled={!canCheckout || busy || refreshing || !summary.auto_recharge.payment_method}>
+                  {busy ? 'Saving…' : 'Save auto-recharge settings'}
+                </button>
+                <span className={styles.autoMeta}>5-minute cooldown · auto-pauses on decline</span>
+              </div>
+            </div>
+          </section>
+        </>
+      )}
       <PlanCard api={plan} />
       <Section label="Included training" id="allowance-heading" />
       <section className={styles.allowance} aria-labelledby="allowance-heading"><div><p><span className={styles.lamp} data-on={summary.free_training_runs > 0 || undefined} aria-hidden="true" />{summary.free_training_runs === 1 ? '1 standard run available' : `${summary.free_training_runs} standard runs available`}</p></div><p>Your first completed top-up includes one standard run without using your credit. Additional runs cost $0.20 per million training tokens, with a $2 minimum; the included run covers the first $2.</p></section>
       <Section label="History" />
       <div className={`${workspacePage.split} ${styles.histories}`}>
         <section className={styles.history} aria-labelledby="payments-heading"><h2 id="payments-heading">Payments & receipts</h2>
-          {!summary.payments.length ? <p className={styles.emptyHistory}>No payments yet. Your completed top-ups and receipts will appear here.</p> : <ul className={styles.rows}>{summary.payments.map(payment => <li key={payment.id}><div><strong>${(payment.amount_cents / 100).toFixed(2)} top-up</strong><time dateTime={payment.created_at}>{date(payment.created_at)}</time></div><span className={styles.paymentStatus}>{payment.status === 'paid' ? 'Paid' : payment.status === 'refunded' ? 'Refunded' : payment.status === 'expired' ? 'Expired' : 'Pending'}</span>{payment.receipt_url ? <a href={payment.receipt_url} target="_blank" rel="noopener noreferrer" aria-label="Receipt">Receipt<ArrowUpRight size={13} aria-hidden="true" /></a> : <span className={styles.noReceipt}>{payment.status === 'pending' ? 'Awaiting payment' : 'No receipt'}</span>}</li>)}</ul>}
+          {!summary.payments.length ? <p className={styles.emptyHistory}>No payments yet. Your completed top-ups and receipts will appear here.</p> : <ul className={styles.rows}>{summary.payments.map(payment => <li key={payment.id}><div><strong>${(payment.amount_cents / 100).toFixed(2)} {payment.source === 'auto_recharge' ? 'auto-recharge' : 'top-up'}</strong><time dateTime={payment.created_at}>{date(payment.created_at)}</time></div><span className={styles.paymentStatus}>{payment.status === 'paid' ? 'Paid' : payment.status === 'refunded' ? 'Refunded' : payment.status === 'expired' ? 'Expired' : 'Pending'}</span>{payment.receipt_url ? <a href={payment.receipt_url} target="_blank" rel="noopener noreferrer" aria-label="Receipt">Receipt<ArrowUpRight size={13} aria-hidden="true" /></a> : <span className={styles.noReceipt}>{payment.status === 'pending' ? 'Awaiting payment' : 'No receipt'}</span>}</li>)}</ul>}
         </section>
         <section className={styles.history} aria-labelledby="activity-heading"><h2 id="activity-heading">Credit activity</h2>
           {!summary.transactions.length ? <p className={styles.emptyHistory}>No credit activity yet. Top-ups, usage, training, and refunds will appear here.</p> : <ul className={`${styles.rows} ${styles.activity}`}>{summary.transactions.map(transaction => <li key={transaction.id}><div><strong>{labels[transaction.kind]}</strong><time dateTime={transaction.created_at}>{date(transaction.created_at)}</time></div><span className={styles.transactionAmount}>{formatCredit(transaction.amount_nanos)}</span></li>)}</ul>}

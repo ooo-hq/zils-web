@@ -19,7 +19,7 @@ const summary = {
   usage,
 };
 
-async function billing(page: Page, options: { signedIn?: boolean; mode?: string; billingAuth?: 'legacy' | 'expired'; checkout?: 'fail' | 'unsafe' | 'expired' | 'paid' | 'conflict' | 'success'; training402?: boolean; usageMissing?: boolean; usageEmpty?: boolean; availableNanos?: string; starterEligible?: boolean } = {}) {
+async function billing(page: Page, options: { signedIn?: boolean; mode?: string; billingAuth?: 'legacy' | 'expired'; checkout?: 'fail' | 'unsafe' | 'expired' | 'paid' | 'conflict' | 'success'; training402?: boolean; usageMissing?: boolean; usageEmpty?: boolean; availableNanos?: string; starterEligible?: boolean; autoRechargeCard?: boolean } = {}) {
   const user = { id: '10000000-0000-4000-8000-000000000002', email: 'client@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
   const expires = Math.floor(Date.now() / 1000) + 3600;
   const token = `${Buffer.from(JSON.stringify({ alg: 'HS256' })).toString('base64url')}.${Buffer.from(JSON.stringify({ sub: user.id, exp: expires })).toString('base64url')}.browser-test`;
@@ -47,7 +47,11 @@ async function billing(page: Page, options: { signedIn?: boolean; mode?: string;
         code: options.billingAuth === 'legacy' ? 'invalid_credentials' : 'service_unavailable',
         message: options.billingAuth === 'legacy' ? 'API key is invalid or revoked.' : 'Your session has expired; sign in again.',
       } }, headers });
-      return route.fulfill({ json: { ...summary, ...(options.availableNanos !== undefined ? { available_nanos: options.availableNanos, balance_nanos: (BigInt(options.availableNanos) + BigInt(summary.reserved_nanos)).toString() } : {}), ...(options.starterEligible ? { balance_nanos: '0', reserved_nanos: '0', available_nanos: '0', promo_nanos: '0', free_training_runs: 0, starter_credit: { enabled: true, amount_nanos: '2000000000', claimed: false, eligible: true }, transactions: [], payments: [] } : {}), mode: options.mode || 'test', usage: options.usageMissing ? undefined : options.usageEmpty ? { ...usage, calls: '0', failed_calls: '0', active_calls: '0', input_tokens: '0', unmetered_calls: '0', training_runs: '0', failed_training_runs: '0', active_training_runs: '0', inference_spend_nanos: '0', training_spend_nanos: '0', models: [] } : usage }, headers });
+      return route.fulfill({ json: { ...summary, ...(options.availableNanos !== undefined ? { available_nanos: options.availableNanos, balance_nanos: (BigInt(options.availableNanos) + BigInt(summary.reserved_nanos)).toString() } : {}), ...(options.starterEligible ? { balance_nanos: '0', reserved_nanos: '0', available_nanos: '0', promo_nanos: '0', free_training_runs: 0, starter_credit: { enabled: true, amount_nanos: '2000000000', claimed: false, eligible: true }, transactions: [], payments: [] } : {}), ...(options.autoRechargeCard ? { auto_recharge: { enabled: false, threshold_cents: 500, amount_cents: 2000, monthly_cap_cents: 10000, monthly_spent_cents: 0, paused: false, last_error: null, payment_method: { brand: 'visa', last4: '4242', exp_month: 12, exp_year: 2029 } } } : {}), mode: options.mode || 'test', usage: options.usageMissing ? undefined : options.usageEmpty ? { ...usage, calls: '0', failed_calls: '0', active_calls: '0', input_tokens: '0', unmetered_calls: '0', training_runs: '0', failed_training_runs: '0', active_training_runs: '0', inference_spend_nanos: '0', training_spend_nanos: '0', models: [] } : usage }, headers });
+    }
+    if (url.pathname === '/v1/billing/auto-recharge') {
+      const body = route.request().postDataJSON();
+      return route.fulfill({ json: { ...summary, mode: options.mode || 'test', auto_recharge: { ...body, monthly_spent_cents: 0, paused: false, last_error: null, payment_method: { brand: 'visa', last4: '4242', exp_month: 12, exp_year: 2029 } }, usage }, headers });
     }
     if (url.pathname === '/v1/billing/starter-credit') {
       const grantedSummary = {
@@ -342,6 +346,17 @@ test.describe('production checkout', () => {
     await expect(page.getByRole('region', { name: 'Available credit', exact: true })).toContainText('Starter credit (inference only)');
     await expect(page.getByRole('region', { name: 'Credit activity', exact: true })).toContainText('Starter credit');
     expect(requests).toContain('/v1/billing/starter-credit');
+    expect(errors).toEqual([]);
+  });
+
+  test('accounts with a saved card can configure and enable auto-recharge', async ({ page }) => {
+    const { requests, errors } = await billing(page, { mode: 'live', autoRechargeCard: true });
+    await page.goto('/billing');
+    await expect(page.getByText('Visa •••• 4242', { exact: true })).toBeVisible();
+    await page.getByLabel('Enable automatic top-ups when balance runs low').check();
+    await page.getByRole('button', { name: 'Save auto-recharge settings', exact: true }).click();
+    await expect(page.getByText(/Auto-recharge enabled: add \$20 when credit drops below \$5/)).toBeVisible();
+    expect(requests).toContain('/v1/billing/auto-recharge');
     expect(errors).toEqual([]);
   });
 
