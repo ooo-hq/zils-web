@@ -423,7 +423,7 @@ export function AgentWorkflowWalkthrough() {
       </div>
 
       {/* 6-step sequential timeline */}
-      <div className={s.wfTimeline} role="tablist" aria-label="Support agent workflow steps">
+      <div className={s.wfTimeline} role="group" aria-label="Support agent workflow steps">
         {STEPS.map((item, i) => {
           const isActive = i === idx;
           const isPast = i < idx;
@@ -431,8 +431,8 @@ export function AgentWorkflowWalkthrough() {
             <button
               key={item.id}
               type="button"
-              role="tab"
-              aria-selected={isActive}
+              aria-current={isActive ? 'step' : undefined}
+              aria-pressed={isActive}
               className={
                 isActive
                   ? `${s.wfStepBtn} ${s.wfStepBtnActive}`
@@ -454,7 +454,7 @@ export function AgentWorkflowWalkthrough() {
       </div>
 
       {/* Main split inspector */}
-      <div className={s.wfStage} role="tabpanel" aria-label={`Step ${step.n}: ${step.title}`}>
+      <div className={s.wfStage} aria-label={`Step ${step.n}: ${step.title}`}>
         <div className={s.wfLeft}>
           <div className={s.wfNarrative}>
             <div className={s.wfNarrativeHead}>
