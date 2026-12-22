@@ -240,3 +240,55 @@ test('starter credit claim parses grant ledger items and maps eligibility error 
     );
   }
 });
+
+test('auto-recharge client handles card setup, settings validation, and card removal', async () => {
+  const autoSummary = {
+    mode: 'live',
+    currency: 'usd',
+    balance_nanos: '5000000000',
+    reserved_nanos: '0',
+    available_nanos: '5000000000',
+    free_training_runs: 1,
+    topup_amounts_cents: [500, 2000, 5000, 10000],
+    auto_recharge: {
+      enabled: true,
+      threshold_cents: 500,
+      amount_cents: 2000,
+      monthly_cap_cents: 10000,
+      monthly_spent_cents: 2000,
+      paused: false,
+      last_error: null,
+      payment_method: { brand: 'visa', last4: '4242', exp_month: 12, exp_year: 2029 },
+    },
+    transactions: [],
+    payments: [{ id: '91f22b36-83bd-5da1-90f8-a4b5dc8a6e52', amount_cents: 2000, status: 'paid', source: 'auto_recharge', created_at: '2026-12-21T20:00:00Z', receipt_url: null }],
+  };
+  const seen = [];
+  const api = billingApi('https://training.zils.ai/decision', async () => 'session-token', async (url, init) => {
+    seen.push({ url, method: init.method, body: init.body });
+    if (url.endsWith('/payment-method/setup')) {
+      return new Response(JSON.stringify({ url: 'https://checkout.stripe.com/c/setup/cs_test_1' }), { status: 200 });
+    }
+    return new Response(JSON.stringify(autoSummary), { status: 200 });
+  });
+
+  const setup = await api.setupPaymentMethod();
+  assert.equal(setup.url, 'https://checkout.stripe.com/c/setup/cs_test_1');
+
+  // Client rejects cap < amount before sending request.
+  await assert.rejects(
+    () => api.saveAutoRecharge({ enabled: true, threshold_cents: 500, amount_cents: 5000, monthly_cap_cents: 2000 }),
+    error => error instanceof BillingError && error.code === 'invalid_auto_recharge',
+  );
+  assert.equal(seen.length, 1);
+
+  const saved = await api.saveAutoRecharge({ enabled: true, threshold_cents: 500, amount_cents: 2000, monthly_cap_cents: 10000 });
+  assert.equal(saved.auto_recharge.enabled, true);
+  assert.equal(saved.auto_recharge.payment_method.last4, '4242');
+
+  await api.removePaymentMethod();
+  assert.deepEqual(
+    seen.map(s => s.url.replace('https://training.zils.ai/decision', '')),
+    ['/v1/billing/payment-method/setup', '/v1/billing/auto-recharge', '/v1/billing/payment-method/remove'],
+  );
+});

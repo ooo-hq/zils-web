@@ -2,7 +2,10 @@ import { z } from 'zod';
 import { serviceUrl } from './training';
 
 export const TOPUP_AMOUNTS_CENTS = [500, 2000, 5000, 10000] as const;
+export const AUTO_RECHARGE_THRESHOLDS_CENTS = [100, 500, 1000, 2500, 5000] as const;
+export const AUTO_RECHARGE_CAPS_CENTS = [2000, 5000, 10000, 25000, 50000, 100000] as const;
 const amount = z.number().int().refine(value => TOPUP_AMOUNTS_CENTS.some(allowed => allowed === value));
+const autoThreshold = z.number().int().refine(value => AUTO_RECHARGE_THRESHOLDS_CENTS.some(allowed => allowed === value));
 const nanos = z.string().max(40).regex(/^-?(0|[1-9]\d*)$/);
 const timestamp = z.string().datetime({ offset: true });
 const count = z.string().max(40).regex(/^(0|[1-9]\d*)$/);
@@ -27,6 +30,7 @@ function stripeUrl(value: string, hosts: string[]): boolean {
 
 const payment = z.object({
   id: z.string().uuid(), amount_cents: z.number().int().nonnegative(), status: z.enum(['pending', 'paid', 'refunded', 'expired']),
+  source: z.enum(['checkout', 'auto_recharge']).optional(),
   created_at: timestamp,
   receipt_url: z.string().nullable().transform(value => value && stripeUrl(value, ['pay.stripe.com', 'receipts.stripe.com']) ? value : null),
 });
@@ -36,12 +40,35 @@ const starterCreditSchema = z.object({
   claimed: z.boolean(),
   eligible: z.boolean(),
 });
+const savedCardSchema = z.object({
+  brand: z.string().min(1).max(40),
+  last4: z.string().regex(/^\d{4}$/),
+  exp_month: z.number().int().min(1).max(12),
+  exp_year: z.number().int().min(2020).max(2100),
+});
+const autoRechargeSchema = z.object({
+  enabled: z.boolean(),
+  threshold_cents: z.number().int().positive(),
+  amount_cents: z.number().int().positive(),
+  monthly_cap_cents: z.number().int().positive(),
+  monthly_spent_cents: z.number().int().nonnegative(),
+  paused: z.boolean(),
+  last_error: z.string().nullable(),
+  payment_method: savedCardSchema.nullable(),
+});
+const autoRechargeUpdateSchema = z.object({
+  enabled: z.boolean(),
+  threshold_cents: autoThreshold,
+  amount_cents: amount,
+  monthly_cap_cents: z.number().int().min(500).max(1_000_000),
+}).refine(value => value.monthly_cap_cents >= value.amount_cents);
 const summarySchema = z.object({
   mode: z.enum(['off', 'test', 'live']), currency: z.literal('usd'),
   balance_nanos: nanos, reserved_nanos: z.string().max(40).regex(/^(0|[1-9]\d*)$/), available_nanos: nanos,
   promo_nanos: count.optional(),
   free_training_runs: z.number().int().nonnegative(), topup_amounts_cents: z.array(amount),
   starter_credit: starterCreditSchema.optional(),
+  auto_recharge: autoRechargeSchema.optional(),
   transactions: z.array(z.object({ id: z.string().min(1), kind: z.enum(['topup', 'inference', 'training', 'refund', 'grant']), amount_nanos: nanos, created_at: timestamp, reference: z.string() })),
   payments: z.array(payment),
   usage: usageSchema.optional(),
@@ -50,6 +77,7 @@ const summarySchema = z.object({
   catch { return false; }
 });
 const checkoutSchema = z.object({ url: z.string().refine(value => stripeUrl(value, ['checkout.stripe.com'])), purchase_id: z.string().uuid() });
+const setupUrlSchema = z.object({ url: z.string().refine(value => stripeUrl(value, ['checkout.stripe.com'])) });
 const starterClaimSchema = z.object({
   status: z.literal('granted'),
   amount_nanos: count,
@@ -57,6 +85,7 @@ const starterClaimSchema = z.object({
 });
 const intentSchema = z.object({ amount_cents: amount, idempotency_key: z.string().uuid(), purchase_id: z.string().uuid().optional() });
 export type BillingSummary = z.infer<typeof summarySchema>;
+export type AutoRechargeSettings = z.infer<typeof autoRechargeUpdateSchema>;
 export type CheckoutIntent = z.infer<typeof intentSchema>;
 
 export class BillingError extends Error {
@@ -69,7 +98,9 @@ export class BillingError extends Error {
       | 'email_unconfirmed'
       | 'starter_credit_claimed'
       | 'starter_credit_ineligible'
-      | 'starter_credit_unavailable',
+      | 'starter_credit_unavailable'
+      | 'payment_method_required'
+      | 'invalid_auto_recharge',
   ) { super(message); this.name = 'BillingError'; }
 }
 
@@ -147,6 +178,8 @@ export function billingApi(rawUrl: string, token: () => Promise<string>, request
             'starter_credit_claimed',
             'starter_credit_ineligible',
             'starter_credit_unavailable',
+            'payment_method_required',
+            'invalid_auto_recharge',
           ]),
         }),
       }).safeParse(await response.json().catch(() => null));
@@ -155,7 +188,7 @@ export function billingApi(rawUrl: string, token: () => Promise<string>, request
       // That rejection does not mean the Supabase user session has expired.
       const code = response.status === 401 && serviceCode === 'invalid_credentials' ? 'billing_unavailable'
         : response.status === 409 && serviceCode === 'checkout_paid' ? 'checkout_paid'
-        : serviceCode === 'email_unconfirmed' || serviceCode === 'starter_credit_claimed' || serviceCode === 'starter_credit_ineligible' || serviceCode === 'starter_credit_unavailable' ? serviceCode
+        : serviceCode === 'email_unconfirmed' || serviceCode === 'starter_credit_claimed' || serviceCode === 'starter_credit_ineligible' || serviceCode === 'starter_credit_unavailable' || serviceCode === 'payment_method_required' || serviceCode === 'invalid_auto_recharge' ? serviceCode
         : undefined;
       const message = code === 'billing_unavailable' ? 'Billing is not connected on this site yet. Please try again later.'
         : code === 'email_unconfirmed' ? 'Confirm your account’s email address before claiming starter credit.'
@@ -164,6 +197,8 @@ export function billingApi(rawUrl: string, token: () => Promise<string>, request
         : code === 'starter_credit_unavailable' ? (response.status === 429
           ? 'Today’s starter credit limit has been reached. Try again tomorrow or add credit now.'
           : 'Starter credit is currently unavailable.')
+        : code === 'payment_method_required' ? 'Save a card before enabling auto-recharge.'
+        : code === 'invalid_auto_recharge' ? 'Choose valid auto-recharge threshold, amount, and monthly limit values.'
         : response.status === 401 ? 'Your session has expired. Please sign in again.'
         : response.status === 403 ? 'Your account does not have permission to manage billing.'
         : response.status === 409 ? 'This checkout could not be continued. Refresh your billing details to check its status.'
@@ -209,6 +244,15 @@ export function billingApi(rawUrl: string, token: () => Promise<string>, request
     },
     claimStarterCredit: (signal?: AbortSignal) =>
       send('/v1/billing/starter-credit', starterClaimSchema, {}, signal),
+    setupPaymentMethod: (signal?: AbortSignal) =>
+      send('/v1/billing/payment-method/setup', setupUrlSchema, {}, signal),
+    removePaymentMethod: (signal?: AbortSignal) =>
+      send('/v1/billing/payment-method/remove', summarySchema, {}, signal),
+    saveAutoRecharge: (settings: AutoRechargeSettings, signal?: AbortSignal) => {
+      const parsed = autoRechargeUpdateSchema.safeParse(settings);
+      if (!parsed.success) return Promise.reject(new BillingError('Choose valid auto-recharge threshold, amount, and monthly limit values.', 422, 'invalid_auto_recharge'));
+      return send('/v1/billing/auto-recharge', summarySchema, parsed.data, signal);
+    },
   };
 }
 
