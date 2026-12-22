@@ -1,5 +1,31 @@
 import { test, expect } from '@playwright/test';
 
+test('support agent workflow walkthrough steps through all six live-traced checks without live inference calls', async ({ page }) => {
+  const inferenceRequests: string[] = [];
+  page.on('request', req => { if (/systemone|chat\/completions/.test(req.url())) inferenceRequests.push(req.url()); });
+
+  await page.goto('/examples');
+  const workflowTabs = page.getByRole('tablist', { name: 'Support agent workflow steps' }).getByRole('tab');
+  await expect(workflowTabs).toHaveCount(6);
+  await expect(page.getByText('Block prompt-injected refund call before execution')).toBeVisible();
+
+  await workflowTabs.nth(2).click();
+  await expect(workflowTabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('Attempt 1 · unverified (99.51%)')).toBeVisible();
+  await expect(page.getByText('Attempt 2 · verified (97.08%)')).toBeVisible();
+
+  await workflowTabs.nth(3).click();
+  await expect(page.getByText('Send billing updates to finance@acme.example.', { exact: true })).toBeVisible();
+
+  await workflowTabs.nth(5).click();
+  await expect(page.getByText(/Temporary override on r1/)).toBeVisible();
+  await expect(page.getByText('$0.0000910')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Python' }).first().click();
+  await expect(page.getByText('examples/support-agent-workflow/workflow.py')).toBeVisible();
+  expect(inferenceRequests).toEqual([]);
+});
+
 test('examples inspector switches between all four production use cases without live inference calls', async ({ page }) => {
   const inferenceRequests: string[] = [];
   page.on('request', req => { if (/systemone|chat\/completions/.test(req.url())) inferenceRequests.push(req.url()); });
