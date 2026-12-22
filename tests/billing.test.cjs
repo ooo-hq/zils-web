@@ -197,3 +197,46 @@ test('concurrent summary requests share one in-flight fetch without caching sett
   assert.equal(aborted, 1);
   releases.splice(0).forEach(fn => fn());
 });
+
+test('starter credit claim parses grant ledger items and maps eligibility error codes', async () => {
+  const grantedSummary = {
+    mode: 'live',
+    currency: 'usd',
+    balance_nanos: '2000000000',
+    reserved_nanos: '0',
+    available_nanos: '2000000000',
+    promo_nanos: '2000000000',
+    free_training_runs: 0,
+    topup_amounts_cents: [500, 2000, 5000, 10000],
+    starter_credit: { enabled: true, amount_nanos: '2000000000', claimed: true, eligible: false },
+    transactions: [{ id: 'g1', kind: 'grant', amount_nanos: '2000000000', created_at: '2026-12-21T20:00:00Z', reference: 'starter:u1' }],
+    payments: [],
+  };
+  let seen = null;
+  const api = billingApi('https://training.zils.ai/decision', async () => 'session-token', async (url, init) => {
+    seen = { url, method: init.method, body: init.body };
+    return new Response(JSON.stringify({ status: 'granted', amount_nanos: '2000000000', summary: grantedSummary }), { status: 200 });
+  });
+  const claimed = await api.claimStarterCredit();
+  assert.equal(seen.url, 'https://training.zils.ai/decision/v1/billing/starter-credit');
+  assert.equal(seen.method, 'POST');
+  assert.equal(seen.body, '{}');
+  assert.equal(claimed.amount_nanos, '2000000000');
+  assert.equal(claimed.summary.transactions[0].kind, 'grant');
+  assert.equal(claimed.summary.promo_nanos, '2000000000');
+
+  for (const [status, code, snippet] of [
+    [400, 'email_unconfirmed', 'Confirm your account'],
+    [403, 'starter_credit_ineligible', 'not eligible'],
+    [409, 'starter_credit_claimed', 'already been claimed'],
+    [429, 'starter_credit_unavailable', 'limit has been reached'],
+  ]) {
+    const failApi = billingApi('https://training.zils.ai/decision', async () => 'session-token', async () =>
+      new Response(JSON.stringify({ error: { code } }), { status }),
+    );
+    await assert.rejects(
+      () => failApi.claimStarterCredit(),
+      error => error instanceof BillingError && error.status === status && error.code === code && error.message.includes(snippet),
+    );
+  }
+});

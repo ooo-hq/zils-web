@@ -30,11 +30,19 @@ const payment = z.object({
   created_at: timestamp,
   receipt_url: z.string().nullable().transform(value => value && stripeUrl(value, ['pay.stripe.com', 'receipts.stripe.com']) ? value : null),
 });
+const starterCreditSchema = z.object({
+  enabled: z.boolean(),
+  amount_nanos: count,
+  claimed: z.boolean(),
+  eligible: z.boolean(),
+});
 const summarySchema = z.object({
   mode: z.enum(['off', 'test', 'live']), currency: z.literal('usd'),
   balance_nanos: nanos, reserved_nanos: z.string().max(40).regex(/^(0|[1-9]\d*)$/), available_nanos: nanos,
+  promo_nanos: count.optional(),
   free_training_runs: z.number().int().nonnegative(), topup_amounts_cents: z.array(amount),
-  transactions: z.array(z.object({ id: z.string().min(1), kind: z.enum(['topup', 'inference', 'training', 'refund']), amount_nanos: nanos, created_at: timestamp, reference: z.string() })),
+  starter_credit: starterCreditSchema.optional(),
+  transactions: z.array(z.object({ id: z.string().min(1), kind: z.enum(['topup', 'inference', 'training', 'refund', 'grant']), amount_nanos: nanos, created_at: timestamp, reference: z.string() })),
   payments: z.array(payment),
   usage: usageSchema.optional(),
 }).refine(value => {
@@ -42,12 +50,27 @@ const summarySchema = z.object({
   catch { return false; }
 });
 const checkoutSchema = z.object({ url: z.string().refine(value => stripeUrl(value, ['checkout.stripe.com'])), purchase_id: z.string().uuid() });
+const starterClaimSchema = z.object({
+  status: z.literal('granted'),
+  amount_nanos: count,
+  summary: summarySchema,
+});
 const intentSchema = z.object({ amount_cents: amount, idempotency_key: z.string().uuid(), purchase_id: z.string().uuid().optional() });
 export type BillingSummary = z.infer<typeof summarySchema>;
 export type CheckoutIntent = z.infer<typeof intentSchema>;
 
 export class BillingError extends Error {
-  constructor(message: string, public readonly status: number, public readonly code?: 'checkout_paid' | 'billing_unavailable') { super(message); this.name = 'BillingError'; }
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly code?:
+      | 'checkout_paid'
+      | 'billing_unavailable'
+      | 'email_unconfirmed'
+      | 'starter_credit_claimed'
+      | 'starter_credit_ineligible'
+      | 'starter_credit_unavailable',
+  ) { super(message); this.name = 'BillingError'; }
 }
 
 type InflightSummary = {
@@ -115,13 +138,32 @@ export function billingApi(rawUrl: string, token: () => Promise<string>, request
       });
     } catch { throw new BillingError('The billing service could not be reached. Check your connection and try again.', 0); }
     if (!response.ok) {
-      const failure = z.object({ error: z.object({ code: z.enum(['checkout_paid', 'invalid_credentials']) }) }).safeParse(await response.json().catch(() => null));
+      const failure = z.object({
+        error: z.object({
+          code: z.enum([
+            'checkout_paid',
+            'invalid_credentials',
+            'email_unconfirmed',
+            'starter_credit_claimed',
+            'starter_credit_ineligible',
+            'starter_credit_unavailable',
+          ]),
+        }),
+      }).safeParse(await response.json().catch(() => null));
       const serviceCode = failure.success ? failure.data.error.code : undefined;
       // Older gateways send unknown billing routes through API-key authentication.
       // That rejection does not mean the Supabase user session has expired.
       const code = response.status === 401 && serviceCode === 'invalid_credentials' ? 'billing_unavailable'
-        : response.status === 409 && serviceCode === 'checkout_paid' ? 'checkout_paid' : undefined;
+        : response.status === 409 && serviceCode === 'checkout_paid' ? 'checkout_paid'
+        : serviceCode === 'email_unconfirmed' || serviceCode === 'starter_credit_claimed' || serviceCode === 'starter_credit_ineligible' || serviceCode === 'starter_credit_unavailable' ? serviceCode
+        : undefined;
       const message = code === 'billing_unavailable' ? 'Billing is not connected on this site yet. Please try again later.'
+        : code === 'email_unconfirmed' ? 'Confirm your account’s email address before claiming starter credit.'
+        : code === 'starter_credit_claimed' ? 'Starter credit has already been claimed for this account.'
+        : code === 'starter_credit_ineligible' ? 'This email or account is not eligible for starter credit. Use a standard personal or work email before your first top-up.'
+        : code === 'starter_credit_unavailable' ? (response.status === 429
+          ? 'Today’s starter credit limit has been reached. Try again tomorrow or add credit now.'
+          : 'Starter credit is currently unavailable.')
         : response.status === 401 ? 'Your session has expired. Please sign in again.'
         : response.status === 403 ? 'Your account does not have permission to manage billing.'
         : response.status === 409 ? 'This checkout could not be continued. Refresh your billing details to check its status.'
@@ -165,6 +207,8 @@ export function billingApi(rawUrl: string, token: () => Promise<string>, request
       if (!parsed.success) return Promise.reject(new BillingError('Choose a valid top-up amount and try again.', 400));
       return send('/v1/billing/checkout', checkoutSchema, parsed.data, signal);
     },
+    claimStarterCredit: (signal?: AbortSignal) =>
+      send('/v1/billing/starter-credit', starterClaimSchema, {}, signal),
   };
 }
 
