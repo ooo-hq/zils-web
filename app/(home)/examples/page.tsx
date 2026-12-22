@@ -4,6 +4,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { z } from 'zod';
 import recordedExamples from '@/data/decision-examples.json';
 import { RedesignShell } from '@/components/redesign/shell';
+import { AgentWorkflowWalkthrough } from '@/components/redesign/agent-workflow-walkthrough';
 import { ExamplesInspector } from '@/components/redesign/examples-inspector';
 import { HandoffLedger } from '@/components/redesign/handoff-ledger';
 import s from '@/components/redesign/redesign.module.css';
@@ -96,14 +97,30 @@ export default function ExamplesPage() {
       <section className={s.subHero}>
         <div>
           <h1>Decisions your product already makes.</h1>
-          <p className={s.subMeta}>Illustrative payloads + measured 500-message live replay</p>
+          <p className={s.subMeta}>Live 6-step agent workflow · 4 B2B decision shapes · 500-message replay</p>
         </div>
         <p className={s.subHeroLead}>
-          Switch between four recurring B2B workflows to see the typed question, calibrated probability output, and where real feedback labels come from.
+          Walk through a real multi-turn support agent using Zils Primitives end to end, then inspect recurring B2B classification, policy, and handoff examples.
         </p>
       </section>
 
-      <section aria-label="Interactive decision examples" style={{ paddingBottom: 64 }}>
+      <section id="agent-workflow" aria-labelledby="agent-workflow-heading" style={{ paddingBottom: 64 }}>
+        <div className={s.sectionIntro}>
+          <h2 id="agent-workflow-heading">One support agent session, six calibrated checks ($0.000091 total).</h2>
+          <p>
+            Step through a real live trace captured with <code>@zils/sdk v0.4.33</code>: blocking an injected refund tool call, verifying and revising a hallucinated reply, filtering durable rules into memory, and applying a one-invoice override without erasing standing preferences.
+          </p>
+        </div>
+        <AgentWorkflowWalkthrough />
+      </section>
+
+      <section className={s.sectionMajor} aria-label="Interactive decision examples" style={{ paddingBottom: 64 }}>
+        <div className={s.sectionIntro}>
+          <h2>Four recurring B2B decision shapes.</h2>
+          <p>
+            Illustrative payloads showing the typed question, calibrated probability output, and where real feedback labels come from.
+          </p>
+        </div>
         <ExamplesInspector />
       </section>
 
