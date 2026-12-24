@@ -484,22 +484,30 @@ export default async function MinersPage({
         <div className={s.sectionIntro}>
           <h2>How miners earn.</h2>
           <p>
-            How miners train decision models, validators evaluate them, and weights reach the chain. Five fixed seats plus a solo crown per tier; empty seats burn.
+            Weekly soup seats pay up to 80% of each pool (capped at 80% total across up to five seats) and nightly joins pay 20%. Advancing the weekly soup doubles a seat from the 16% baseline to 32%; empty and unpaid shares burn.
           </p>
         </div>
 
         <div className={s.seatStrip}>
-          {[1, 2, 3, 4, 5].map((seat) => (
-            <div key={seat} className={s.seatBox}>
-              <span className={s.seatShare}>16%</span>
-              <strong>Seat {seat}</strong>
-              <span>Earned if leave-one-out contribution is ≥ 0.5 pts, times role rate.</span>
-            </div>
-          ))}
+          <div className={s.seatBox}>
+            <span className={s.seatShare}>32%</span>
+            <strong>Fresh weekly seat</strong>
+            <span>Paid per seat (≥ 0.5 pts on the sealed set, capped at 80% / n) when a new weekly soup advances.</span>
+          </div>
+          <div className={s.seatBox}>
+            <span className={s.seatShare}>24%</span>
+            <strong>Held 1 week</strong>
+            <span>Per-seat cap after one carried-over week without a new weekly soup passing the sealed bar.</span>
+          </div>
+          <div className={s.seatBox}>
+            <span className={s.seatShare}>16%</span>
+            <strong>Held 2+ weeks</strong>
+            <span>Baseline floor for carried-over soups, and the per-seat share when all five seats fill.</span>
+          </div>
           <div className={s.seatBox}>
             <span className={s.seatShare}>20%</span>
-            <strong>Solo crown</strong>
-            <span>Single non-house body beating every house model and the soup by ≥ 1.2 pts.</span>
+            <strong>Nightly joins</strong>
+            <span>Split once among newcomers that join tonight’s soup with ≥ 0.5 pts contribution; burns on quiet nights.</span>
           </div>
         </div>
 
@@ -516,7 +524,7 @@ export default async function MinersPage({
               <tr>
                 <td><strong>Trainer</strong></td>
                 <td><code>1×</code></td>
-                <td>Original fine-tune well away from listed public models. Fine-tunes of a house model or release must beat their parent by ≥ 1.2 pts at launch.</td>
+                <td>Original fine-tune well away from listed public models. Fine-tunes of a house model, soup or release are credited for what they add over their base (≥ 0.5 pts).</td>
               </tr>
               <tr>
                 <td><strong>Scout</strong></td>
