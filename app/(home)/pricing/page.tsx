@@ -53,7 +53,7 @@ const REAL_COST_ROWS = [
 const FAQS = [
   {
     q: 'What counts as a logical input token?',
-    a: 'You are billed once for the shared state and once for each question you send. Output tokens (the model’s structured answer and probabilities) are free, and Zils does not bill hidden prompt-framing tokens.',
+    a: 'Each question is billed for its logical input (the shared state plus that question), so bundling multiple questions in one request costs the same as sending them separately. Output tokens (the model’s structured answer and probabilities) are free, and Zils does not bill hidden prompt-framing tokens.',
   },
   {
     q: 'Why is there no warm-hosting fee for custom models?',
