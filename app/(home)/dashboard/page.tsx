@@ -19,7 +19,7 @@ export default async function DashboardPage() {
   const base = await currentBase();
   const shared = playgroundConfig();
   return <ConsoleShell bleed className={styles.page}>
-    {config ? <WorkspaceHome config={config} baseName={base?.channels.stable.name ?? null} sharedModel={shared.configured ? shared.models[0]?.id ?? null : null} />
+    {config ? <WorkspaceHome config={config} baseName={base?.channels.stable.name ?? null} sharedModel={shared.configured ? shared.models[0]?.id ?? null : null} sharedModelLabel={shared.configured ? shared.models[0]?.label ?? null : null} />
       : <PageHero title="Home" intro="The workspace is not configured here yet. This environment is not connected to the training service." />}
   </ConsoleShell>;
 }

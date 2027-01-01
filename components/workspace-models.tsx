@@ -42,7 +42,7 @@ export function useWorkspaceModels(config: TrainingConfig) {
   return { client, session, models, runs, error };
 }
 
-export function WorkspaceModels({ config }: { config: TrainingConfig }) {
+export function WorkspaceModels({ config, sharedModel }: { config: TrainingConfig; sharedModel?: { id: string; label: string } | null }) {
   const { session, models, runs, error } = useWorkspaceModels(config);
   const [bases, setBases] = useState<BaseConfig | null>(null);
   useEffect(() => {
@@ -52,21 +52,35 @@ export function WorkspaceModels({ config }: { config: TrainingConfig }) {
     return () => controller.abort();
   }, [config.apiUrl]);
   if (session === undefined) return <WorkspaceLoading label="Loading your models" />;
-  if (!session) return <SignInPrompt title="Sign in to see your models">Models you train on your own examples appear here, ready to call from your app.</SignInPrompt>;
+  if (!session) return <SignInPrompt title="Sign in to see your models">Hosted shared models and models you train on your own examples appear here, ready to call from your app.</SignInPrompt>;
   if (error) return <p role="alert" className={training.error}>{error}</p>;
   if (!models) return <WorkspaceLoading label="Loading your models" />;
+  const sharedSection = sharedModel ? <>
+    <Section label="Shared model" />
+    <div className={workspacePage.split}>
+      <div>
+        <p className={workspacePage.sub}><strong>{sharedModel.label}</strong> — ready to call immediately with any API key at $0.04 / 1M logical input tokens ($0 output).</p>
+        <p className={workspacePage.fine}>API names: <code>{sharedModel.id}</code>{sharedModel.id !== 'zils-shared' ? <> · <code>zils-shared</code></> : null}{sharedModel.id.startsWith('zeppelin') ? <> · <code>zeppelin</code></> : null}</p>
+      </div>
+      <div>
+        <div className={workspacePage.actions}><Link href="/playground" className={training.button}>Try in playground</Link></div>
+      </div>
+    </div>
+  </> : null;
   // Everything made here, by where it stands: still on its way, ready to call, or finished without a model.
   const ready = new Set(models.map(job => job.id));
   const progress = runs.filter(job => !ready.has(job.id) && (!terminal(job) || canDownload(job)));
   const none = runs.filter(job => terminal(job) && !canDownload(job));
   if (!models.length && !runs.length) return <>
-    <Section label="No models yet" />
+    {sharedSection}
+    <Section label="Your trained models" />
     <div className={workspacePage.split}>
       <div><p className={workspacePage.sub}>Train a model on examples your team has reviewed. When it passes evaluation, it appears here with its API name.</p></div>
       <div><p className={workspacePage.fine}>Bring a spreadsheet with the right answer in one column.</p><div className={workspacePage.actions}><Link href="/train" className={training.button}><Plus size={16} aria-hidden="true" />Train a model</Link></div></div>
     </div>
   </>;
   return <>
+    {sharedSection}
     <RunRows items={progress} title="In progress" />
     {models.length > 0 && <><Section label="Ready to call" /><TrainedModelLibrary jobs={models} bases={bases} bare /></>}
     <RunRows items={none} title="No model" />

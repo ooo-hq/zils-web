@@ -195,13 +195,13 @@ export default function ProductPage() {
             <h3>Composable &amp; custom-trained primitives</h3>
             <ul>
               <li>
-                <strong><code>supersession()</code> &amp; <code>keep()</code>.</strong> Run on your client default (<code>zils-shared</code>) to resolve temporary overrides against stored records or prune 2–64 context blocks.
+                <strong><code>supersession()</code> &amp; <code>keep()</code>.</strong> Run on your client default (<code>zils-shared</code>, backed by <strong>Zeppelin v1</strong> — also callable as <code>zeppelin-v1</code> or <code>zeppelin</code>) to resolve temporary overrides against stored records or prune 2–64 context blocks.
               </li>
               <li>
-                <strong><code>clarify()</code> &amp; experimental <code>firstError()</code>.</strong> Start zero-shot on <code>zils-shared</code>; swap in a private LoRA via <code>model</code> once you log real confirmation or failure cases.
+                <strong><code>clarify()</code> &amp; experimental <code>firstError()</code>.</strong> Start zero-shot on <code>zils-shared</code> (<strong>Zeppelin v1</strong>); swap in a private LoRA via <code>model</code> once you log real confirmation or failure cases.
               </li>
               <li>
-                <strong>One pricing surface.</strong> Hosted default gates, stock models, and your private adapters all bill at $0.04 / 1M logical input tokens with $0 warm-hosting fee. <Link href="/#primitives" className={s.textLink}>Inspect live traces</Link>
+                <strong>One pricing surface.</strong> Hosted default gates, shared <strong>Zeppelin v1</strong> (<code>zils-shared</code>), stock models, and your private adapters all bill at $0.04 / 1M logical input tokens with $0 warm-hosting fee. <Link href="/#primitives" className={s.textLink}>Inspect live traces</Link>
               </li>
             </ul>
           </div>
