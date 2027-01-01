@@ -522,7 +522,7 @@ with ZilsClient() as client:
           'Compare one incoming update against up to 16 atomic records to decide whether to replace, temporarily override, withdraw, deduplicate, or add a new fact—without clobbering standing rules.',
         measuredNoteTitle: 'Routing & scope disclosure',
         measuredNoteBody:
-          'Runs a multi-call Choice pipeline on your client default model (zils-shared / d3-mini-4.5b-v1-base) unless you pass a domain adapter via model. Split multi-topic chat turns into atomic records before calling supersession().',
+          'Runs a multi-call Choice pipeline on your client default model (zils-shared, backed by Zeppelin v1) unless you pass a domain adapter via model. Split multi-topic chat turns into atomic records before calling supersession().',
         docsHash: '#supersession',
         benchmarkHref: 'https://benchmark.zils.ai/supersession',
       },

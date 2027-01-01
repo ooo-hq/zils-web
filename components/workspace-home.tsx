@@ -17,7 +17,7 @@ import s from './workspace-home.module.css';
 
 const day = (value?: string | null) => value ? new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
 
-export function WorkspaceHome({ config, sharedModel, baseName }: { config: TrainingConfig; sharedModel: string | null; baseName: string | null }) {
+export function WorkspaceHome({ config, sharedModel, sharedModelLabel, baseName }: { config: TrainingConfig; sharedModel: string | null; sharedModelLabel?: string | null; baseName: string | null }) {
   const { client, session, models, error } = useWorkspaceModels(config);
   const [summary, setSummary] = useState<BillingSummary | null>(null);
   const owner = session?.user.id;
@@ -45,7 +45,7 @@ export function WorkspaceHome({ config, sharedModel, baseName }: { config: Train
     <section className={s.quickstart} aria-labelledby="quickstart-title">
       <ol className={s.steps}>
         <li><div><h3>Create an API key</h3><p>Keys belong to your account. Keep them on your server.</p></div><Link href="/keys" className={s.action}>API keys</Link></li>
-        <li><div><h3>Choose a model</h3><p>Start with the shared Zils model, or use one of your own by its API name.</p></div><Link href="/models" className={s.action}>Your models</Link></li>
+        <li><div><h3>Choose a model</h3><p>Start with {sharedModelLabel ? <strong>{sharedModelLabel}</strong> : 'the shared Zils model'} ({sharedModel ? <><code>{sharedModel}</code> or </> : null}<code>zils-shared</code>), or use one of your own by its API name.</p></div><Link href="/models" className={s.action}>Your models</Link></li>
         <li className={s.code}><div><h3>Send a request</h3><p>Ask any number of questions about one input. Every answer comes back as a probability.</p></div>
           {curl ? <CopyField label="Request as curl" value={curl} language="bash" /> : <p className={s.muted}>The Zils API address is not configured for this site.</p>}
         </li>
